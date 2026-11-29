@@ -90,6 +90,24 @@ class AdminApiTests(SeedTestCase):
         self.assertEqual(self.api("delete", f"projects/{pk}/").status_code, 204)
         self.assertFalse(Project.objects.filter(pk=pk).exists())
 
+    def test_idempotency_key_replays_a_write_without_duplicating_it(self):
+        payload = {
+            "title": "Offline system",
+            "slug": "offline-idempotent-system",
+            "tagline": "t",
+            "description": "d",
+            "stack": ["Django"],
+            "status": "in_progress",
+        }
+        first = self.api("post", "projects/", payload, HTTP_IDEMPOTENCY_KEY="offline-create-1")
+        self.assertEqual(first.status_code, 201, first.content)
+        replay = self.api("post", "projects/", payload, HTTP_IDEMPOTENCY_KEY="offline-create-1")
+        self.assertEqual(replay.status_code, 201, replay.content)
+        self.assertEqual(first.json(), replay.json())
+        self.assertEqual(Project.objects.filter(slug=payload["slug"]).count(), 1)
+        changed = self.api("post", "projects/", payload, HTTP_IDEMPOTENCY_KEY="offline-create-2")
+        self.assertEqual(changed.status_code, 400)
+
     def test_image_upload_and_removal(self):
         from django.core.files.uploadedfile import SimpleUploadedFile
         from PIL import Image as PILImage
