@@ -6,11 +6,9 @@ succeeds and falls back to the configured manual meeting link.
 
 from __future__ import annotations
 
-import base64
 import json
 import logging
 from dataclasses import dataclass
-from datetime import datetime
 from urllib import error, parse, request
 from uuid import uuid4
 
@@ -89,7 +87,7 @@ def _google_meet(booking: Booking, config: BookingSettings, owner: str) -> str |
     link = data.get("hangoutLink")
     if link:
         return str(link)
-    entry_points = ((data.get("conferenceData") or {}).get("entryPoints") or [])
+    entry_points = (data.get("conferenceData") or {}).get("entryPoints") or []
     for entry in entry_points:
         if entry.get("entryPointType") == "video" and entry.get("uri"):
             return str(entry["uri"])
@@ -207,7 +205,8 @@ def insert_google_event_for_guest(booking: Booking, config: BookingSettings, own
         "attendees": [{"email": booking.email, "displayName": booking.name, "responseStatus": "accepted"}],
     }
     if link:
-        payload["description"] = (payload["description"] + f"\n\nJoin: {link}").strip()
+        description = str(payload["description"])
+        payload["description"] = f"{description}\n\nJoin: {link}".strip()
     _post_json(
         "https://www.googleapis.com/calendar/v3/calendars/primary/events?sendUpdates=none",
         payload,
