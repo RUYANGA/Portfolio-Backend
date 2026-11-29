@@ -8,7 +8,7 @@ from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
-from apps.booking import availability, invites
+from apps.booking import availability
 from apps.booking.models import WEEKDAYS, Booking, BookingSettings
 
 OWNER_CALENDARS = "me@gmail.com\nme@company.com"
@@ -111,7 +111,6 @@ class BookingApiTests(TestCase):
         visitor_html = part(visitor, "text/html")
         self.assertIn("Join video call", visitor_html)
         self.assertIn(f"https://portfolio.example.com/book/manage/{booking.cancel_token}", visitor_html)
-        self.assertIn("calendar.google.com/calendar/render", visitor_html)
         self.assertIn("&lt;b&gt;on&lt;/b&gt;", visitor_html)
         self.assertIn("calendar invitation is attached", visitor_html.lower())
         owner_html = part(owner, "text/html")

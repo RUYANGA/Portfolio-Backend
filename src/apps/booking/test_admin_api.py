@@ -121,7 +121,9 @@ class BookingAdminApiTests(TestCase):
             (booking.status, booking.cancel_reason, booking.sequence), ("cancelled", "Travelling that day", 1)
         )
         visitor, owner = mail.outbox
-        ics = getattr(visitor, "alternatives", [])[1][0]
+        ics = next(
+            content for content, kind in getattr(visitor, "alternatives", []) if kind.startswith("text/calendar")
+        )
         self.assertIn("METHOD:CANCEL", str(ics))
         self.assertEqual(owner.to, ["me@gmail.com", "me@company.com"])
         self.assertEqual(self.api("post", f"bookings/{booking.pk}/cancel/").status_code, 409)

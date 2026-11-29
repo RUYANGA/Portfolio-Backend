@@ -209,7 +209,10 @@ def _message(subject, to, reply_to, template_context, ics: bytes | None, cancel:
     email.attach_alternative(render_to_string("booking/emails/booking.html", template_context), "text/html")
     if ics is not None:
         email.attach("invite.ics", ics, f"application/ics; method={method}")
-        email.extra_headers = {**getattr(email, "extra_headers", {}), "Content-class": "urn:content-classes:calendarmessage"}
+        email.extra_headers = {
+            **getattr(email, "extra_headers", {}),
+            "Content-class": "urn:content-classes:calendarmessage",
+        }
     return email
 
 

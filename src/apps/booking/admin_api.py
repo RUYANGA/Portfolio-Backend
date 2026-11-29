@@ -139,7 +139,9 @@ class BookingAdminSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
-class BookingAdminViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.DestroyModelMixin, viewsets.GenericViewSet):
+class BookingAdminViewSet(
+    mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.DestroyModelMixin, viewsets.GenericViewSet
+):
     authentication_classes = [ExpiringTokenAuthentication]
     permission_classes = AdminAPIView.permission_classes
     serializer_class = BookingAdminSerializer
