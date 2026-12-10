@@ -62,6 +62,11 @@ def feeds(mapping):
 class AvailabilityTests(TestCase):
     def setUp(self):
         cache.clear()
+        # Calendar feeds are read from the clock's "now", so pin it to the test's NOW as well;
+        # otherwise the fixed dates below fall out of the feed window as real time moves on.
+        clock = mock.patch.object(availability.timezone, "now", return_value=NOW)
+        clock.start()
+        self.addCleanup(clock.stop)
         self.config = BookingSettings.load()
         self.call = MeetingType.objects.get(slug="intro-call")  # 30 minutes, created by the migration
 
