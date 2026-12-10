@@ -11,5 +11,5 @@ websockets==17.4
 Pillow==13.0.0
 python-dotenv==1.2.4
 icalendar==7.3.2
-reportlab==4.4.10
+reportlab==5.1.2
 recurring-ical-events==3.8.2
