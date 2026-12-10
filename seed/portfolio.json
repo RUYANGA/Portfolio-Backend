@@ -480,6 +480,13 @@
       "image": "certificates/aws.jpg"
     },
     {
+      "name": "Cyber Security Awareness",
+      "issuer": "SoSafe · AmaliTech",
+      "year": "2026",
+      "credential_url": "",
+      "image": "certificates/sosafe.jpg"
+    },
+    {
       "name": "Machine Learning Foundations",
       "issuer": "EdTech Solutions",
       "year": "2026",
