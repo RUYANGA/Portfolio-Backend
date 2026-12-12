@@ -1,8 +1,8 @@
-# Backend only: PostgreSQL + Django API. The frontend is deployed separately (Vercel).
+# Backend only: PostgreSQL + Redis (cache) + Django API. The frontend is deployed separately (Vercel).
 #
 #   Server:  cp .env.example .env   # fill in the production values
 #            docker compose up -d --build
-#   Local:   docker compose up -d db   # just the database, for ./scripts/start.sh dev
+#   Local:   docker compose up -d db redis   # database + cache, for ./scripts/start.sh dev
 #
 # Every setting lives in .env (same names Django reads). Use another file with ENV_FILE=path.
 # Serve the API over HTTPS (e.g. https://api.your-domain): the Vercel site is HTTPS and
@@ -29,6 +29,31 @@ services:
       timeout: 3s
       retries: 10
 
+  # Shared cache for every API worker: rate limits, calendar feeds, API responses.
+  # Pure cache, so nothing is written to disk; a restart just means a few slower first requests.
+  # volatile-lru evicts only keys that have an expiry, never the cache's own version counter.
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+      - --maxmemory
+      - ${REDIS_MAXMEMORY:-128mb}
+      - --maxmemory-policy
+      - volatile-lru
+    # Localhost only, never public. Lets a locally run Django use it.
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6380}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   api:
     # Pull the image CI publishes (set API_IMAGE in .env, e.g. youruser/merci-portfolio-api:latest),
     # or build it here from source when API_IMAGE is unset.
@@ -40,6 +65,7 @@ services:
     environment:
       # Fixed for the container, whatever .env says for local development.
       DATABASE_URL: postgres://portfolio:${POSTGRES_PASSWORD:-portfolio}@db:5432/portfolio
+      REDIS_URL: redis://redis:6379/0
       DJANGO_SETTINGS_MODULE: config.settings.production
       # Your API domain(s) from .env, plus the name the health check uses.
       DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost},localhost,127.0.0.1
@@ -49,6 +75,8 @@ services:
       - "${API_PORT:-8000}:8000"
     depends_on:
       db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health/', timeout=4)"]
