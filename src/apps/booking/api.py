@@ -6,6 +6,12 @@ GET  /api/booking/slots/?type=&start=&end= free start times (UTC) between two in
 POST /api/booking/                        book a slot (re-checked under a lock, then invitations sent)
 GET  /api/booking/manage/<token>/          the visitor's booking (from the link in their email)
 POST /api/booking/manage/<token>/cancel/   cancel it (sends calendar cancellations)
+
+Caching (apps/caching.py, "booking" tag): the booking rules and the free slots are cached and
+invalidated whenever a booking, meeting type or the settings change. Slots also expire after
+BOOKING_SLOTS_CACHE_TTL, since they move with the clock and the busy calendars. A booking is
+always re-checked against live data before it is saved, so a cached slot can never double-book.
+A visitor's own booking (manage/<token>/) is personal and never cached.
 """
 
 import logging
@@ -23,6 +29,8 @@ from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
+
+from apps.caching import Tag, cached_response
 
 from .availability import CalendarUnavailable, available_slots, is_available
 from .invites import booking_emails, owner_name
@@ -121,17 +129,19 @@ class BookingView(APIView):
         return []
 
     def get(self, request):
+        return cached_response("booking:rules", request, self.rules, tags=[Tag.BOOKING])
+
+    @staticmethod
+    def rules() -> dict:
         config = BookingSettings.load()
         types = MeetingType.objects.filter(is_active=True)
-        return Response(
-            {
-                "enabled": config.is_enabled and types.exists(),
-                "timezone": config.timezone,
-                "max_days_ahead": config.max_days_ahead,
-                "min_notice_hours": config.min_notice_hours,
-                "meeting_types": MeetingTypeSerializer(types, many=True).data,
-            }
-        )
+        return {
+            "enabled": config.is_enabled and types.exists(),
+            "timezone": config.timezone,
+            "max_days_ahead": config.max_days_ahead,
+            "min_notice_hours": config.min_notice_hours,
+            "meeting_types": MeetingTypeSerializer(types, many=True).data,
+        }
 
     def post(self, request):
         config = BookingSettings.load()
@@ -178,28 +188,47 @@ class BookingView(APIView):
 
 class SlotsView(APIView):
     def get(self, request):
-        config = BookingSettings.load()
-        meeting_type = MeetingType.objects.filter(slug=request.query_params.get("type", ""), is_active=True).first()
-        if not config.is_enabled or meeting_type is None:
-            return Response({"detail": "Unknown meeting type."}, status=status.HTTP_404_NOT_FOUND)
+        type_slug = request.query_params.get("type", "")
         start = parse_datetime(request.query_params.get("start", ""))
         end = parse_datetime(request.query_params.get("end", ""))
         if not start or not end or timezone.is_naive(start) or timezone.is_naive(end) or end <= start:
+            # Error path only (uncached): an unknown type still answers 404 before the range is checked.
+            known = MeetingType.objects.filter(slug=type_slug, is_active=True).exists()
+            if not known or not BookingSettings.load().is_enabled:
+                return Response({"detail": "Unknown meeting type."}, status=status.HTTP_404_NOT_FOUND)
             return Response(
                 {"detail": "Send start and end as ISO 8601 times with an offset, e.g. 2026-12-01T00:00:00Z."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        # Normalised to UTC, so the same range sent with different offsets shares one entry.
+        utc = ZoneInfo("UTC")
+        vary = [type_slug, start.astimezone(utc).isoformat(), end.astimezone(utc).isoformat()]
         try:
-            slots = available_slots(meeting_type, start, end, config=config)
-        except CalendarUnavailable:
+            return cached_response(
+                "booking:slots",
+                request,
+                lambda: self.slots(type_slug, start, end),
+                tags=[Tag.BOOKING],
+                vary=vary,
+                ttl=settings.BOOKING_SLOTS_CACHE_TTL,
+            )
+        except MeetingType.DoesNotExist:  # raised inside the build, so a 404 is never cached
+            return Response({"detail": "Unknown meeting type."}, status=status.HTTP_404_NOT_FOUND)
+        except CalendarUnavailable:  # likewise never cached: the next request tries again
             return Response({"detail": UNAVAILABLE}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
-        return Response(
-            {
-                "type": meeting_type.slug,
-                "duration_minutes": meeting_type.duration_minutes,
-                "slots": [slot.isoformat().replace("+00:00", "Z") for slot in slots],
-            }
-        )
+
+    @staticmethod
+    def slots(type_slug: str, start: datetime, end: datetime) -> dict:
+        config = BookingSettings.load()
+        meeting_type = MeetingType.objects.filter(slug=type_slug, is_active=True).first()
+        if not config.is_enabled or meeting_type is None:
+            raise MeetingType.DoesNotExist
+        slots = available_slots(meeting_type, start, end, config=config)
+        return {
+            "type": meeting_type.slug,
+            "duration_minutes": meeting_type.duration_minutes,
+            "slots": [slot.isoformat().replace("+00:00", "Z") for slot in slots],
+        }
 
 
 class ManageBookingView(APIView):

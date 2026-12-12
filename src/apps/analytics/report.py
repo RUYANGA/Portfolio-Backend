@@ -17,6 +17,8 @@ from zoneinfo import ZoneInfo
 from django.db.models import Q
 from django.utils import timezone
 
+from apps.caching import Tag, cached
+
 from .models import Hit
 
 ATTRIBUTE_FILTERS = ("country", "city", "device", "browser", "os", "language")
@@ -372,6 +374,22 @@ def live(now: datetime) -> dict[str, Any]:
     return {"visitors": len(pages), "pages": pages[:20], "at": now}
 
 
+def previous_period(start: datetime, end: datetime, days: int, tz: ZoneInfo, filters: dict[str, str]) -> dict[str, Any]:
+    """
+    Totals and daily series for the comparison period. It ends before today began, so its data
+    no longer changes: it is cached (keyed by its exact dates) and the dashboard only has to scan
+    the current period. Same TTL as other API caches; `manage.py clear_cache analytics` resets it.
+    """
+
+    def compute() -> dict[str, Any]:
+        visits = load_visits(start, end, filters)
+        return {"totals": summary(visits), "series": series(visits, start, days, tz)}
+
+    vary = [start.isoformat(), end.isoformat(), str(tz), *sorted(f"{k}={v}" for k, v in filters.items())]
+    data, _, _ = cached("analytics:previous", compute, tags=[Tag.ANALYTICS], vary=vary)
+    return data
+
+
 def build(days: int, tz: ZoneInfo, filters: dict[str, str]) -> dict[str, Any]:
     now = timezone.now()
     today = now.astimezone(tz).date()
@@ -379,10 +397,10 @@ def build(days: int, tz: ZoneInfo, filters: dict[str, str]) -> dict[str, Any]:
     previous_start = start - timedelta(days=days)
 
     visits = load_visits(start, now + timedelta(seconds=1), filters)
-    before = load_visits(previous_start, start, filters)
+    previous = previous_period(previous_start, start, days, tz, filters)
 
     current_series = series(visits, start, days, tz)
-    previous_series = series(before, previous_start, days, tz)
+    previous_series = previous["series"]
     for point, old in zip(current_series, previous_series):
         point["previous"] = old["views"]
 
@@ -392,7 +410,7 @@ def build(days: int, tz: ZoneInfo, filters: dict[str, str]) -> dict[str, Any]:
         "range": {"days": days, "start": start, "end": now, "timezone": str(tz)},
         "filters": filters,
         "totals": summary(visits),
-        "previous": summary(before),
+        "previous": previous["totals"],
         "series": current_series,
         "countries": [
             {"country": "" if r["value"] == "?" else r["value"], **_counts(r)}
