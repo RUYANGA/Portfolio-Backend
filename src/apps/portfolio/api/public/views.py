@@ -111,9 +111,26 @@ def media_storage() -> dict[str, bool]:
     return {"persistent": persistent, "writable": os.access(root, os.W_OK)}
 
 
+def cache_status() -> str:
+    """
+    "ok" when Redis answers, "unavailable" when it doesn't, "local" when no Redis is configured.
+    A Redis outage doesn't make the API unhealthy: it keeps serving from the database.
+    """
+    if not settings.REDIS_URL:
+        return "local"
+    try:
+        from django_redis import get_redis_connection
+
+        get_redis_connection("default").ping()
+    except Exception:  # noqa: BLE001 - any Redis failure means unavailable
+        logger.warning("Redis health check failed", exc_info=True)
+        return "unavailable"
+    return "ok"
+
+
 class HealthView(APIView):
     """
-    Liveness/readiness probe for Docker and uptime monitors: checks the database too.
+    Liveness/readiness probe for Docker and uptime monitors: checks the database and the cache.
     `version` is the commit the running image was built from, to confirm a deploy picked it up.
     """
 
@@ -125,4 +142,11 @@ class HealthView(APIView):
                 cursor.execute("SELECT 1")
         except Exception:  # noqa: BLE001 - any DB failure means not ready
             return Response({"status": "error", "database": "unreachable"}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
-        return Response({"status": "ok", "version": os.getenv("APP_VERSION", "dev")[:12], "media": media_storage()})
+        return Response(
+            {
+                "status": "ok",
+                "version": os.getenv("APP_VERSION", "dev")[:12],
+                "cache": cache_status(),
+                "media": media_storage(),
+            }
+        )

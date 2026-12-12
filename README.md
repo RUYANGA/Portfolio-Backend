@@ -8,7 +8,7 @@ Content API for the portfolio site and its admin dashboard.
 | `GET /api/profile/` | Small payload for the live API panel in the hero |
 | `GET /api/projects/<slug>/` | One project |
 | `POST /api/contact/` | Contact form (validated, spam honeypot, 5 per hour per visitor) |
-| `GET /api/health/` | Health check, including the database |
+| `GET /api/health/` | Health check: database, cache (`ok` / `unavailable` / `local`), media, version |
 | `/api/admin/…` | Staff-only API used by the Next.js dashboard (token auth, 7-day sign-ins) |
 | `/media/…` | Uploaded images and the résumé |
 
@@ -41,7 +41,7 @@ backend/
 ├── scripts/start.sh               wait for DB → migrate → seed → create admin → serve
 ├── manage.py                      adds src/ to the path
 ├── Dockerfile                     runs as a non-root user with production settings
-├── docker-compose.yml             PostgreSQL + API
+├── docker-compose.yml             PostgreSQL + Redis + API
 ├── .github/workflows/ci.yml       lint → tests → Docker build/push
 ├── .pre-commit-config.yaml        black, isort, flake8, mypy + hygiene hooks
 ├── pyproject.toml  .flake8        lint, formatting and type-checking settings
@@ -58,7 +58,7 @@ New Django apps go in `src/apps/<name>/` and are registered as `apps.<name>` in
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
-docker compose up -d db              # PostgreSQL on localhost:5434
+docker compose up -d db redis        # PostgreSQL on localhost:5434, Redis on localhost:6380
 ./scripts/start.sh dev               # waits for the DB, migrates, seeds, runs on :8000
 python manage.py createsuperuser     # once, to sign in to the dashboard
 python manage.py test apps           # run the tests
@@ -125,7 +125,7 @@ git clone <your repo> && cd merci-portfolio/backend
 cp .env.example .env
 nano .env                            # fill in the production values below
 docker compose up -d --build
-docker compose ps                    # api and db should show (healthy)
+docker compose ps                    # api, db and redis should show (healthy)
 ```
 
 Production values in `.env`:
@@ -180,6 +180,23 @@ Back them up with:
 ```bash
 docker compose exec db pg_dump -U portfolio portfolio > backup.sql
 docker run --rm -v merci-portfolio_media:/media -v "$PWD":/out alpine tar czf /out/media.tgz -C /media .
+```
+
+## Cache (Redis)
+
+Redis is the shared cache for every API worker (`REDIS_URL`; `docker-compose.yml` runs it).
+It holds the rate-limit counters (contact form, bookings, dashboard sign-in) and the parsed
+busy-calendar feeds, so each is counted or fetched once rather than once per worker.
+
+Redis runs as a pure cache: no persistence, a memory cap (`REDIS_MAXMEMORY`, default 128 MB)
+and `volatile-lru` eviction (only keys with an expiry are evicted). If it goes down, the API
+keeps serving from the database: errors are logged, `/api/health/` reports
+`"cache": "unavailable"` but stays 200, and rate limits aren't enforced until it's back.
+Without `REDIS_URL`, each process uses its own memory cache (fine for local development).
+
+```bash
+docker compose exec redis redis-cli ping                          # PONG
+docker compose exec redis redis-cli info stats | grep keyspace    # hit / miss counts
 ```
 
 ## Seed data

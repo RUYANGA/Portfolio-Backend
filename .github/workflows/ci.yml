@@ -1,6 +1,6 @@
 # CI: quality gates for every pull request.
 #
-#   lint (pre-commit: black, isort, flake8, mypy + hygiene) → tests on PostgreSQL 16 → Docker build check
+#   lint (pre-commit: black, isort, flake8, mypy + hygiene) → tests on PostgreSQL 16 + Redis 7 → Docker build check
 #
 # Nothing is published here and no credentials are used. Publishing the image happens in
 # release.yml when a pull request is merged to main.
@@ -50,7 +50,7 @@ jobs:
         run: pre-commit run --all-files --show-diff-on-failure --color always
 
   test:
-    name: Tests (PostgreSQL)
+    name: Tests (PostgreSQL + Redis)
     runs-on: ubuntu-latest
     needs: lint
     timeout-minutes: 15
@@ -68,8 +68,19 @@ jobs:
           --health-interval 5s
           --health-timeout 3s
           --health-retries 10
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     env:
       DATABASE_URL: postgres://portfolio:portfolio@localhost:5432/portfolio
+      # Runs the Redis backend tests (they're skipped without it).
+      TEST_REDIS_URL: redis://localhost:6379/15
     steps:
       - uses: actions/checkout@v7
 
