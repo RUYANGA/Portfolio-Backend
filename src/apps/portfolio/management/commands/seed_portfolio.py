@@ -23,6 +23,8 @@ from django.core.files import File
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
+from apps.caching import Tag
+from apps.caching import invalidate as invalidate_cache
 from apps.portfolio.models import (
     Certification,
     ContactSubject,
@@ -104,6 +106,7 @@ class Command(BaseCommand):
             self.seed_education()
             self.seed_certifications()
             self.seed_contact_subjects()
+            invalidate_cache(Tag.PORTFOLIO)  # also covers any bulk writes above
 
         self.report()
 

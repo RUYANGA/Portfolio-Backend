@@ -9,6 +9,7 @@ from rest_framework.permissions import IsAdminUser
 from rest_framework.response import Response
 
 from apps.booking.models import Booking
+from apps.caching import invalidate_model
 from apps.portfolio.models import (
     Certification,
     ContactMessage,
@@ -101,6 +102,7 @@ class AdminViewSet(viewsets.ModelViewSet):
         with transaction.atomic():
             for position, pk in enumerate(ids):
                 model.objects.filter(pk=pk).update(order=position)
+            invalidate_model(model)  # QuerySet.update() sends no save signals
         return Response(self.get_serializer(self.get_queryset(), many=True).data)
 
 

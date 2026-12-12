@@ -97,10 +97,10 @@ DATABASES = {
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # ---------- Cache (Redis) ----------
-# One cache shared by every gunicorn worker: API rate limits and booking calendar feeds.
-# Set REDIS_URL (e.g. redis://redis:6379/0, or rediss://… for TLS).
+# One cache shared by every gunicorn worker: API rate limits, booking calendar feeds and cached
+# API responses (apps/caching.py). Set REDIS_URL (e.g. redis://redis:6379/0, or rediss://… for TLS).
 # Without it each worker process keeps its own in-memory cache, which is fine for local
-# development but means rate limits are counted per worker.
+# development but means rate limits are counted per worker and responses aren't cached.
 REDIS_URL = env("REDIS_URL")
 CACHE_KEY_PREFIX = env("CACHE_KEY_PREFIX", "portfolio")
 if REDIS_URL:
@@ -130,6 +130,12 @@ else:
             "KEY_PREFIX": CACHE_KEY_PREFIX,
         }
     }
+# Seconds a cached API response lives. Edits invalidate it immediately (apps/caching.py), so this
+# is only a safety net. Off (0) without Redis: per-worker memory caches can't be invalidated together.
+API_CACHE_TTL = int(env("API_CACHE_TTL", "3600" if REDIS_URL else "0"))
+# Free booking slots also depend on the clock (minimum notice) and the busy calendars, so they're
+# cached briefly; new bookings and settings changes still invalidate them at once.
+BOOKING_SLOTS_CACHE_TTL = int(env("BOOKING_SLOTS_CACHE_TTL", "30" if REDIS_URL else "0"))
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},

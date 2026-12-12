@@ -18,11 +18,12 @@ Content API for the portfolio site and its admin dashboard.
 backend/
 ├── src/
 │   ├── apps/
+│   │   ├── caching.py         shared Redis cache: tags, invalidation, ETags
 │   │   └── portfolio/
 │   │       ├── api/
 │   │       │   ├── public/        serializers.py, views.py, urls.py   → /api/...
 │   │       │   └── admin/         auth.py, serializers.py, views.py, urls.py   → /api/admin/...
-│   │       ├── management/commands/   seed_portfolio, wait_for_db, ensure_superuser
+│   │       ├── management/commands/   seed_portfolio, wait_for_db, ensure_superuser, clear_cache
 │   │       ├── migrations/
 │   │       ├── tests/             base.py + test_seed, test_public_api, test_admin_api, test_startup
 │   │       ├── models.py          content models
@@ -182,21 +183,65 @@ docker compose exec db pg_dump -U portfolio portfolio > backup.sql
 docker run --rm -v merci-portfolio_media:/media -v "$PWD":/out alpine tar czf /out/media.tgz -C /media .
 ```
 
-## Cache (Redis)
+## Caching (Redis)
 
 Redis is the shared cache for every API worker (`REDIS_URL`; `docker-compose.yml` runs it).
-It holds the rate-limit counters (contact form, bookings, dashboard sign-in) and the parsed
-busy-calendar feeds, so each is counted or fetched once rather than once per worker.
+The cache layer lives in `src/apps/caching.py`.
+
+### What is cached
+
+| Endpoint | Cached | Invalidated by |
+|---|---|---|
+| `GET /api/portfolio/`, `/api/profile/`, `/api/projects/<slug>/` | Whole response | Any portfolio content change |
+| `GET /api/experience/current/` | Whole response | Portfolio content change |
+| `GET /api/{projects,labs,skills,certifications}/random/` | The pool of candidates; one is still picked at random per request | Portfolio content change |
+| `GET /api/stats/` | The counts (`served_at` stays live) | Portfolio or meeting-type change |
+| `GET /api/booking/` | Booking rules and meeting types | Settings, meeting type or booking change |
+| `GET /api/booking/slots/` | Free slots per type and range (plus `BOOKING_SLOTS_CACHE_TTL`, 30 s) | Settings, meeting type or booking change; "Check calendars" |
+| Dashboard analytics report | The comparison (previous) period, which has already ended | TTL, or `manage.py clear_cache analytics` |
+| Rate limits, busy-calendar feeds | Counters and parsed feeds, shared by all workers | Their own expiry |
+
+Not cached on purpose: every write, the dashboard (`/api/admin/…`, staff only and must show
+your own edits immediately), a visitor's own booking (`/api/booking/manage/<token>/`,
+personal data), and the analytics live view.
+
+### How invalidation works
+
+Cached values depend on **tags** (`portfolio`, `booking`, `analytics`), each with a version
+number in Redis. A value's key includes its tags' versions, so changing data bumps the version
+(one `INCR`) and every dependent entry is instantly unreachable; the old entries expire on
+their own. Models are linked to tags in each app's `AppConfig.ready()` with `track()`, so saving
+or deleting through the dashboard, Django admin or `seed_portfolio` invalidates automatically,
+and again when the transaction commits. Saves that only touch bookkeeping fields (a booking's
+`reminders_sent`) are ignored. `QuerySet.update()` and `bulk_create()` send no signals: call
+`invalidate_model(Model)` or `invalidate(Tag.X)` after them (the reorder endpoint does).
+
+`API_CACHE_TTL` (default 1 hour) is only a safety net for changes made outside Django.
+Booking checks a slot against live data before saving, so a cached slot can never double-book.
+
+### HTTP caching
+
+Cached responses send `X-Cache: HIT|MISS`, an `ETag`, and `Cache-Control: no-cache`. Browsers and
+CDNs may keep a copy but revalidate each time; an unchanged response answers
+`304 Not Modified` without touching the database. Random and stats responses send `no-store`.
+
+### Resilience
 
 Redis runs as a pure cache: no persistence, a memory cap (`REDIS_MAXMEMORY`, default 128 MB)
-and `volatile-lru` eviction (only keys with an expiry are evicted). If it goes down, the API
-keeps serving from the database: errors are logged, `/api/health/` reports
-`"cache": "unavailable"` but stays 200, and rate limits aren't enforced until it's back.
-Without `REDIS_URL`, each process uses its own memory cache (fine for local development).
+and `volatile-lru` eviction, which never evicts the tag versions. If Redis goes down, the API
+keeps serving from the database (errors are logged, `/api/health/` reports
+`"cache": "unavailable"` but stays 200), and rate limits aren't enforced until it's back.
+
+Without `REDIS_URL`, each process uses its own memory cache and response caching is off,
+because per-process copies couldn't all be invalidated together.
+
+### Operations
 
 ```bash
-docker compose exec redis redis-cli ping                          # PONG
-docker compose exec redis redis-cli info stats | grep keyspace    # hit / miss counts
+python manage.py clear_cache                     # invalidate everything (safe, instant)
+python manage.py clear_cache portfolio           # one tag: portfolio | booking | analytics
+python manage.py clear_cache --flush             # empty Redis entirely, rate limits included
+docker compose exec redis redis-cli info stats | grep keyspace   # hit / miss counts
 ```
 
 ## Seed data
