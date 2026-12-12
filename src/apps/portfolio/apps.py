@@ -7,3 +7,22 @@ class PortfolioConfig(AppConfig):
     # Label kept as "portfolio" so existing tables and migrations stay valid.
     label = "portfolio"
     verbose_name = "Portfolio"
+
+    def ready(self):
+        from apps.caching import Tag, track
+
+        from . import models
+
+        # Everything shown on the public site. ContactMessage, Resume drafts and receipts are not.
+        for model in (
+            models.Profile,
+            models.SocialLink,
+            models.SkillGroup,
+            models.Experience,
+            models.Project,
+            models.Lab,
+            models.Education,
+            models.Certification,
+            models.ContactSubject,
+        ):
+            track(model, Tag.PORTFOLIO)
