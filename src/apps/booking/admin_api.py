@@ -19,6 +19,7 @@ from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from apps.caching import Tag, invalidate
 from apps.portfolio.api.admin.auth import AdminAPIView, ExpiringTokenAuthentication
 from apps.portfolio.api.admin.views import AdminViewSet
 
@@ -89,6 +90,7 @@ class CalendarCheckView(AdminAPIView):
     def post(self, request):
         for url in settings.BOOKING_BUSY_CALENDARS:
             cache.delete(_key(url, "fresh"))
+        invalidate(Tag.BOOKING)  # cached free slots were computed from the old calendar data
         config = BookingSettings.load()
         try:
             calendar_busy(timezone.now() + timedelta(days=config.max_days_ahead + 2), config.tz)

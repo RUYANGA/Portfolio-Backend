@@ -10,4 +10,11 @@ STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
 }
+# Tests never touch a real Redis, even if REDIS_URL is set in .env; test_redis.py and
+# test_cache.py opt in when TEST_REDIS_URL is set. Response caching stays on so it is exercised,
+# and every test starts with an empty cache.
+CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache", "LOCATION": "tests"}}
+TEST_RUNNER = "config.test_runner.CacheIsolatedRunner"
+API_CACHE_TTL = 300
+BOOKING_SLOTS_CACHE_TTL = 30
 LOGGING = {"version": 1, "disable_existing_loggers": False, "root": {"level": "CRITICAL"}}
