@@ -165,6 +165,9 @@ PUBLIC_URL = env("PUBLIC_URL").rstrip("/")
 # Serve uploaded files from Django (fine for a portfolio's traffic).
 # Set to false if a reverse proxy or CDN serves /media/ instead.
 SERVE_MEDIA = env_bool("SERVE_MEDIA", True)
+# Largest CV PDF the dashboard accepts, in bytes. Default 4 MB: the dashboard's proxy on Vercel
+# can't carry much more than 4.5 MB in one request.
+CV_UPLOAD_MAX_BYTES = int(env("CV_UPLOAD_MAX_BYTES", str(4 * 1024 * 1024)))
 # Starting content loaded by `manage.py seed_portfolio`.
 SEED_DIR = BASE_DIR / "seed"
 
