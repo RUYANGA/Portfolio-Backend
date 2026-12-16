@@ -5,8 +5,12 @@ GET   resume/                            the draft, what the site shows now, and
 PUT   resume/            {content}       save the draft (doesn't change the site)
 POST  resume/preview/    {content}       the draft as a PDF, for the live preview
 POST  resume/publish/    {content, note} save, render and make it the site's CV (a new version)
+POST  resume/upload/     file, note      (multipart) a PDF from your computer becomes the site's CV
+POST  resume/versions/<n>/publish/       make an earlier version the site's CV again
 POST  resume/versions/<n>/restore/       load a published version back into the draft
 GET   resume/import/                     a draft built from the portfolio (to refill sections)
+
+Built and uploaded CVs share one numbered history, and every file in it is kept.
 """
 
 import re
@@ -23,6 +27,7 @@ from apps.portfolio.media import absolute
 from apps.portfolio.models import Profile, Resume, ResumeVersion
 from apps.portfolio.resume_content import clean_content, first_draft, from_portfolio
 from apps.portfolio.resume_pdf import render
+from apps.portfolio.resume_upload import max_upload_bytes, validate_pdf
 
 from .auth import AdminAPIView
 
@@ -47,31 +52,61 @@ def payload(request) -> dict:
     resume = Resume.objects.first()
     profile = Profile.objects.first()
     versions = list(ResumeVersion.objects.all()[:RECENT_VERSIONS])
-    latest = versions[0] if versions else None
     live_name = profile.cv_file.name if profile and profile.cv_file else ""
-    live_version = next((v for v in versions if v.file.name == live_name), None) if live_name else None
+    live_version = ResumeVersion.objects.filter(file=live_name).first() if live_name else None
+    # The draft is "unpublished" until it matches the last CV built here; uploads don't count.
+    last_built = ResumeVersion.objects.filter(source=ResumeVersion.BUILDER).first()
     content = resume.content if resume and resume.content else first_draft()
+    if live_version:
+        source = live_version.source
+    else:
+        # "file": a PDF attached outside the history (the seed, or Django admin); "none": no CV.
+        source = "file" if live_name else "none"
     return {
         "content": content,
         "saved_at": resume.updated_at if resume else None,
-        "unpublished": latest is None or latest.content != content,
+        "unpublished": last_built is None or last_built.content != content,
         "live": {
-            # "builder": a version published here; "upload": a PDF uploaded under Profile; "none".
-            "source": "builder" if live_version else ("upload" if live_name else "none"),
+            "source": source,
             "version": live_version.number if live_version else None,
             "url": absolute(request, profile.cv_file) if profile else None,
         },
+        "upload_limit": max_upload_bytes(),
         "versions": [
             {
                 "number": v.number,
+                "source": v.source,
                 "note": v.note,
+                "original_name": v.original_name,
+                "size": v.size,
                 "created_at": v.created_at,
                 "url": absolute(request, v.file),
-                "live": v is live_version,
+                "live": live_version is not None and v.pk == live_version.pk,
             }
             for v in versions
         ],
     }
+
+
+def require_profile() -> Profile:
+    profile = Profile.objects.first()
+    if profile is None:
+        raise exceptions.ValidationError({"detail": "Create your profile first."})
+    return profile
+
+
+def note_from(request) -> str:
+    return str((request.data or {}).get("note") or "").strip()[:200]
+
+
+def next_number() -> int:
+    return (ResumeVersion.objects.aggregate(top=Max("number"))["top"] or 0) + 1
+
+
+def make_live(profile: Profile, version: ResumeVersion) -> None:
+    # The site's CV is this version's file; earlier files stay available in the history.
+    profile.cv_file.name = version.file.name
+    profile.save(update_fields=["cv_file", "updated_at"])
 
 
 class ResumeView(AdminAPIView):
@@ -98,23 +133,59 @@ class ResumePreviewView(AdminAPIView):
 class ResumePublishView(AdminAPIView):
     def post(self, request):
         content = content_from(request)
-        profile = Profile.objects.first()
-        if profile is None:
-            raise exceptions.ValidationError({"detail": "Create your profile first."})
-        note = str((request.data or {}).get("note") or "").strip()[:200]
+        profile = require_profile()
+        note = note_from(request)
         pdf = render(content)
         with transaction.atomic():
             resume = Resume.objects.select_for_update().first() or Resume()
             resume.content = content
             resume.save()
-            number = (ResumeVersion.objects.aggregate(top=Max("number"))["top"] or 0) + 1
-            version = ResumeVersion(number=number, content=content, note=note)
+            version = ResumeVersion(number=next_number(), content=content, note=note)
             version.file.save(file_name(content["basics"]["name"]), ContentFile(pdf), save=False)
             version.save()
-            # The site's CV is this version's file; earlier files stay available in the history.
-            profile.cv_file.name = version.file.name
-            profile.save(update_fields=["cv_file", "updated_at"])
+            make_live(profile, version)
         return Response(payload(request), status=201)
+
+
+class ResumeUploadView(AdminAPIView):
+    """A CV made elsewhere (Word, Canva, LaTeX…), uploaded as a PDF from the owner's computer."""
+
+    def post(self, request):
+        profile = require_profile()
+        try:
+            upload = validate_pdf(request.FILES.get("file"))
+        except ValidationError as exc:
+            raise exceptions.ValidationError({"file": " ".join(exc.messages)})
+        note = note_from(request)
+        original = (upload.name or "CV.pdf").rsplit("/", 1)[-1].rsplit("\\", 1)[-1][:255]
+        with transaction.atomic():
+            # Lock the draft row so two publishes can't take the same version number.
+            Resume.objects.select_for_update().first()
+            version = ResumeVersion(
+                number=next_number(),
+                source=ResumeVersion.UPLOAD,
+                original_name=original,
+                size=upload.size,
+                note=note,
+            )
+            # Visitors download it as Name_CV.pdf, whatever it was called on the computer.
+            version.file.save(file_name(profile.name), upload, save=False)
+            version.save()
+            make_live(profile, version)
+        return Response(payload(request), status=201)
+
+
+class ResumeVersionPublishView(AdminAPIView):
+    """Switch the site back (or forward) to any version in the history."""
+
+    def post(self, request, number: int):
+        version = ResumeVersion.objects.filter(number=number).first()
+        if version is None:
+            raise exceptions.NotFound("That version doesn't exist.")
+        if not version.file or not version.file.storage.exists(version.file.name):
+            raise exceptions.ValidationError({"detail": "That version's PDF is missing, so it can't go live."})
+        make_live(require_profile(), version)
+        return Response(payload(request))
 
 
 class ResumeRestoreView(AdminAPIView):
@@ -122,6 +193,10 @@ class ResumeRestoreView(AdminAPIView):
         version = ResumeVersion.objects.filter(number=number).first()
         if version is None:
             raise exceptions.NotFound("That version doesn't exist.")
+        if version.source == ResumeVersion.UPLOAD:
+            raise exceptions.ValidationError(
+                {"detail": "Uploaded PDFs can't be edited here. Use “Make live” to show it on the site again."}
+            )
         resume = Resume.objects.first() or Resume()
         resume.content = version.content
         resume.save()

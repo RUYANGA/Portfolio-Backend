@@ -92,7 +92,9 @@ class SocialLinkAdminSerializer(serializers.ModelSerializer):
 
 class ProfileAdminSerializer(FileCleanupMixin, serializers.ModelSerializer):
     photo = image_field()
-    cv_file = file_field()
+    # Read-only: the CV is uploaded and versioned on the CV page (api/admin/resume.py), so
+    # replacing it here can't delete a file the version history still points to.
+    cv_file = PublicFileField(read_only=True)
 
     class Meta:
         model = Profile

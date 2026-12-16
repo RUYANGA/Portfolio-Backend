@@ -251,11 +251,21 @@ def resume_version_path(instance: "ResumeVersion", filename: str) -> str:
 
 
 class ResumeVersion(models.Model):
-    """A published CV: the content it was made from and the PDF visitors downloaded."""
+    """
+    A published CV: the PDF visitors downloaded and where it came from. A version built in the
+    dashboard keeps the content it was rendered from; an uploaded PDF keeps its original file name.
+    """
+
+    BUILDER = "builder"
+    UPLOAD = "upload"
+    SOURCES = [(BUILDER, "Built in the dashboard"), (UPLOAD, "Uploaded PDF")]
 
     number = models.PositiveIntegerField(unique=True)
-    content = models.JSONField()
+    source = models.CharField(max_length=10, choices=SOURCES, default=BUILDER)
+    content = models.JSONField(default=dict, blank=True)
     file = models.FileField(upload_to=resume_version_path)
+    original_name = models.CharField(max_length=255, blank=True, help_text="File name on the uploader's computer.")
+    size = models.PositiveIntegerField(null=True, blank=True, help_text="File size in bytes.")
     note = models.CharField(max_length=200, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 

@@ -28,6 +28,12 @@ urlpatterns = [
     path("resume/preview/", resume.ResumePreviewView.as_view(), name="admin-resume-preview"),
     path("resume/publish/", resume.ResumePublishView.as_view(), name="admin-resume-publish"),
     path("resume/import/", resume.ResumeImportView.as_view(), name="admin-resume-import"),
+    path("resume/upload/", resume.ResumeUploadView.as_view(), name="admin-resume-upload"),
+    path(
+        "resume/versions/<int:number>/publish/",
+        resume.ResumeVersionPublishView.as_view(),
+        name="admin-resume-version-publish",
+    ),
     path("resume/versions/<int:number>/restore/", resume.ResumeRestoreView.as_view(), name="admin-resume-restore"),
     path("", include(router.urls)),
 ]
