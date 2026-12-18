@@ -49,7 +49,8 @@ def optimise(data: bytes, max_side: int = MAX_SIDE) -> bytes:
     Memoized: seeding converts the same pictures on every run.
     """
     with Image.open(io.BytesIO(data)) as source:
-        image = ImageOps.exif_transpose(source)
+        rotated = ImageOps.exif_transpose(source)  # a new image, upright per its EXIF tag
+        image: Image.Image = rotated if rotated is not None else source.copy()
         image.load()
     if image.mode not in ("RGB", "RGBA"):
         image = image.convert("RGBA" if "A" in image.getbands() or "transparency" in image.info else "RGB")
