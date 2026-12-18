@@ -69,7 +69,9 @@ class RollbackMigrationTests(TransactionTestCase):
             }
         )
         long_name = "certificates/" + "a" * 120 + "-1a2b3c4d.webp"
-        cert = Certification.objects.create(name="AWS", image=long_name, image_alt="AWS certificate", order=0)
+        cert = Certification.objects.create(name="AWS", order=0)
+        # Set without loading the record: there's no file, and loading would try to measure it.
+        Certification.objects.filter(pk=cert.pk).update(image=long_name, image_alt="AWS certificate")
 
         apps = self.migrate(ROLLED_BACK)
         Experience = apps.get_model("portfolio", "Experience")
@@ -91,5 +93,7 @@ class RollbackMigrationTests(TransactionTestCase):
         draft = Resume.objects.get().content["experience"][0]
         self.assertEqual((draft["role"], draft["period"]), ("Backend Engineer", "Sept 2025 – Aug 2026"))
         self.assertEqual(len(draft["bullets"]), 5)
-        self.assertLessEqual(len(Certification.objects.get(pk=cert.pk).image.name), 100)
+        name = Certification.objects.filter(pk=cert.pk).values_list("image", flat=True).get()
+        self.assertTrue(name.startswith("certificates/aaa"))
+        self.assertLessEqual(len(name), 100)
         self.assertNotIn("portfolio_company", connection.introspection.table_names())

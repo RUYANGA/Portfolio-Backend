@@ -98,11 +98,13 @@ def skills(apps):
 
 
 def short_image_names(apps):
+    # Names are read with values_list, not by loading records: loading an image record fills in
+    # missing width/height by opening the file, which fails if a media file has gone missing.
     for model_name, fields in IMAGE_FIELDS.items():
         Model = apps.get_model("portfolio", model_name)
-        for obj in Model.objects.all():
-            for field in fields:
-                name = getattr(obj, field).name or ""
+        for field in fields:
+            for pk, name in Model.objects.values_list("pk", field):
+                name = name or ""
                 if len(name) <= ORIGINAL_NAME_LENGTH:
                     continue
                 folder, _, filename = name.rpartition("/")
@@ -112,7 +114,7 @@ def short_image_names(apps):
                 if default_storage.exists(name):
                     with default_storage.open(name) as fh:
                         short = default_storage.save(short, ContentFile(fh.read()))
-                type(obj).objects.filter(pk=obj.pk).update(**{field: short})
+                Model.objects.filter(pk=pk).update(**{field: short})
 
 
 def forwards(apps, schema_editor):
