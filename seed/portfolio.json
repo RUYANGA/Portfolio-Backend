@@ -117,9 +117,9 @@
     {
       "role": "Backend Engineer",
       "company": "UR Binary Hub",
-      "employment_type": "",
       "location": "Kigali, Rwanda",
       "period": "2023 – Present",
+      "is_current": true,
       "summary": "Backend engineering for internal and client-facing University of Rwanda platforms.",
       "highlights": [
         "Played a key role in the design, development, and production deployment of the Uni-Bridge platform.",
@@ -135,39 +135,32 @@
       ]
     },
     {
-      "role": "Backend & AI Engineering Apprentice",
+      "role": "Backend Engineer",
       "company": "AmaliTech",
-      "employment_type": "apprenticeship",
       "location": "Kigali, Rwanda",
-      "period": "Jun 2026 – Dec 2026",
-      "summary": "Mentor-led backend and AI engineering apprenticeship building production-ready Python services.",
+      "period": "Sept 2025 – Aug 2026",
+      "is_current": false,
+      "summary": "AI-powered backend microservices in an Agile team.",
       "highlights": [
-        "Completed a structured, mentor-led backend and AI engineering apprenticeship focused on building production-ready Python services.",
-        "Built RESTful APIs with Django and Django REST Framework, and high-performance asynchronous services with FastAPI (Pydantic validation, auto-generated OpenAPI documentation).",
-        "Integrated AI into backend services: LLM API integration, prompt engineering, and AI-powered endpoints served through FastAPI and Django.",
-        "Designed and developed microservices communicating through event-driven patterns with Apache Kafka for reliable, loosely coupled, asynchronous processing.",
-        "Containerized services with Docker and deployed them to AWS using CI/CD pipelines, applying cloud best practices for security, scalability, and cost.",
-        "Applied professional backend practices: PostgreSQL data modeling, Redis caching, JWT/OAuth2 authentication, automated testing with Pytest, logging, and monitoring.",
-        "Worked in Agile/Scrum teams on real project work, taking part in sprint planning, code reviews, and pair programming with senior engineers."
+        "Designed and built AI-powered backend microservices in Python, integrating AI/LLM capabilities into production APIs.",
+        "Implemented event-driven communication between microservices with Apache Kafka for reliable, asynchronous processing.",
+        "Deployed and maintained services on AWS with containerized, CI/CD-driven release workflows.",
+        "Used Redis for caching, sessions, and queueing to reduce latency and improve throughput."
       ],
       "technologies": [
         "Python",
-        "Django",
-        "Django REST Framework",
-        "FastAPI",
         "Apache Kafka",
-        "PostgreSQL",
         "Redis",
-        "Docker",
-        "AWS"
+        "AWS",
+        "Docker"
       ]
     },
     {
       "role": "Django Full-Stack Intern",
       "company": "VONSUNG",
-      "employment_type": "internship",
       "location": "Kigali, Rwanda (Hybrid)",
       "period": "Apr 2026 – Jun 2026",
+      "is_current": false,
       "summary": "Full-stack web development with Django and Django REST Framework in a hybrid team.",
       "highlights": [
         "Built full-stack web features with Django, from data models and views to server-rendered templates.",
@@ -175,20 +168,14 @@
         "Designed PostgreSQL data models and implemented authentication and role-based access.",
         "Worked in a hybrid team, taking part in code reviews, testing and Git-based delivery."
       ],
-      "technologies": [
-        "Python",
-        "Django",
-        "Django REST Framework",
-        "PostgreSQL",
-        "JavaScript"
-      ]
+      "technologies": ["Python", "Django", "Django REST Framework", "PostgreSQL", "JavaScript"]
     },
     {
       "role": "Full-Stack Intern",
       "company": "SEVEN X",
-      "employment_type": "internship",
       "location": "Kigali, Rwanda",
       "period": "Mar 2025 – May 2025",
+      "is_current": false,
       "summary": "Web applications with a focus on backend service layers.",
       "highlights": [
         "Built high-performance web applications using Hono and Next.js.",
@@ -204,9 +191,9 @@
     {
       "role": "Junior Backend Developer",
       "company": "VIPI Transport",
-      "employment_type": "",
       "location": "Kigali, Rwanda",
       "period": "Sept 2022 – 2023",
+      "is_current": false,
       "summary": "RESTful APIs supporting daily transport operations.",
       "highlights": [
         "Designed and maintained RESTful APIs supporting daily transport operations.",
@@ -239,20 +226,7 @@
       ],
       "featured": true,
       "repo_url": "",
-      "cover_image": "projects/inuma.jpg",
-      "tech_stack": {
-        "backend": [
-          "Node.js",
-          "NestJS"
-        ],
-        "frontend": [
-          "React"
-        ],
-        "infra": [],
-        "data": [
-          "PostgreSQL"
-        ]
-      }
+      "cover_image": "projects/inuma.jpg"
     },
     {
       "title": "Muruhongore250",
@@ -271,20 +245,7 @@
       ],
       "featured": true,
       "repo_url": "",
-      "cover_image": "projects/muruhongore250.jpg",
-      "tech_stack": {
-        "backend": [
-          "Node.js",
-          "NestJS"
-        ],
-        "frontend": [
-          "React"
-        ],
-        "infra": [],
-        "data": [
-          "PostgreSQL"
-        ]
-      }
+      "cover_image": "projects/muruhongore250.jpg"
     },
     {
       "title": "UR Graduation System",
@@ -300,15 +261,7 @@
       ],
       "featured": true,
       "repo_url": "",
-      "cover_image": "projects/ur-graduation.jpg",
-      "tech_stack": {
-        "backend": [],
-        "frontend": [
-          "Next.js"
-        ],
-        "infra": [],
-        "data": []
-      }
+      "cover_image": "projects/ur-graduation.jpg"
     },
     {
       "title": "Uni-Bridge",
@@ -326,18 +279,7 @@
       ],
       "featured": false,
       "repo_url": "",
-      "cover_image": "projects/uni-bridge.jpg",
-      "tech_stack": {
-        "backend": [
-          "Node.js",
-          "NestJS"
-        ],
-        "frontend": [],
-        "infra": [],
-        "data": [
-          "PostgreSQL"
-        ]
-      }
+      "cover_image": "projects/uni-bridge.jpg"
     },
     {
       "title": "U-Caravan",
@@ -355,19 +297,7 @@
       ],
       "featured": false,
       "repo_url": "",
-      "cover_image": "projects/u-caravan.jpg",
-      "tech_stack": {
-        "backend": [
-          "Node.js"
-        ],
-        "frontend": [
-          "React"
-        ],
-        "infra": [],
-        "data": [
-          "PostgreSQL"
-        ]
-      }
+      "cover_image": "projects/u-caravan.jpg"
     },
     {
       "title": "Agribridge",
@@ -384,16 +314,7 @@
       ],
       "featured": false,
       "repo_url": "",
-      "cover_image": "projects/agribridge.jpg",
-      "tech_stack": {
-        "backend": [],
-        "frontend": [
-          "React",
-          "Vite"
-        ],
-        "infra": [],
-        "data": []
-      }
+      "cover_image": "projects/agribridge.jpg"
     }
   ],
   "labs": [
@@ -629,6 +550,5 @@
     "Mentoring, speaking or interview",
     "General question",
     "Other"
-  ],
-  "testimonials": []
+  ]
 }

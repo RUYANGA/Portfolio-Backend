@@ -1,5 +1,5 @@
 """
-Content model upgrade, step 2 of 3: move existing content into the new structure, and fix data errors.
+Content model upgrade, step 2 of 3 (rolled back by 0016-0018): move existing content into the new structure, and fix data errors.
 
 - Each experience's company text becomes a Company record; its highlight lines become Achievements.
 - Free-text periods ("Sept 2025 – Present") become start/end dates with their precision.
@@ -15,10 +15,81 @@ Content model upgrade, step 2 of 3: move existing content into the new structure
 - Stored images get descriptive alt text, so the "image has alt text" constraints in 0015 hold.
 """
 
+import re
+import unicodedata
+from datetime import date
+
 from django.db import migrations
 
-from apps.portfolio.images import slugify
-from apps.portfolio.periods import parse_period
+# Self-contained copies of the helpers this migration used (the modules were removed in 0016-0018's
+# rollback). Same behaviour as when it first ran.
+_MONTHS = {
+    **{
+        m: i
+        for i, m in enumerate(["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sept", "oct", "nov", "dec"], 1)
+    },
+    "sep": 9,
+    **{
+        m: i
+        for i, m in enumerate(
+            [
+                "january",
+                "february",
+                "march",
+                "april",
+                "may",
+                "june",
+                "july",
+                "august",
+                "september",
+                "october",
+                "november",
+                "december",
+            ],
+            1,
+        )
+    },
+}
+_POINT = r"(?:(?P<{p}month>[A-Za-z]+)\.?\s+)?(?P<{p}year>\d{{4}})"
+_PERIOD = re.compile(
+    r"^\s*"
+    + _POINT.format(p="s")
+    + r"\s*(?:–|—|-|to)\s*(?:(?P<present>present|now|current)|"
+    + _POINT.format(p="e")
+    + r")\s*$",
+    re.IGNORECASE,
+)
+
+
+class _Period:
+    def __init__(self, start, start_precision, end, end_precision):
+        self.start, self.start_precision, self.end, self.end_precision = start, start_precision, end, end_precision
+
+
+def _point(month, year):
+    if not month:
+        return date(int(year), 1, 1), "year"
+    number = _MONTHS.get(month.lower())
+    return (date(int(year), number, 1), "month") if number else None
+
+
+def parse_period(text):
+    match = _PERIOD.match(text or "")
+    if not match:
+        return None
+    start = _point(match["smonth"], match["syear"])
+    if start is None:
+        return None
+    if match["present"]:
+        return _Period(start[0], start[1], None, "month")
+    end = _point(match["emonth"], match["eyear"])
+    return _Period(start[0], start[1], end[0], end[1]) if end else None
+
+
+def slugify(text):
+    text = unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode("ascii").lower()
+    return re.sub(r"[^a-z0-9]+", "-", text.replace("&", " and ")).strip("-")
+
 
 OLD_AMALITECH = {"role": "Backend Engineer", "period": "Sept 2025 – Aug 2026"}
 APPRENTICESHIP = {
@@ -46,11 +117,30 @@ APPRENTICESHIP = {
 
 STACK_BUCKETS = {
     "backend": {
-        "node.js", "nestjs", "express", "hono", "python", "django", "django rest framework", "fastapi",
-        "graphql", "rest apis", "java", "spring", "go",
+        "node.js",
+        "nestjs",
+        "express",
+        "hono",
+        "python",
+        "django",
+        "django rest framework",
+        "fastapi",
+        "graphql",
+        "rest apis",
+        "java",
+        "spring",
+        "go",
     },
     "frontend": {
-        "react", "next.js", "vite", "vue", "angular", "tailwind css", "react native", "flutter", "typescript",
+        "react",
+        "next.js",
+        "vite",
+        "vue",
+        "angular",
+        "tailwind css",
+        "react native",
+        "flutter",
+        "typescript",
         "javascript",
     },
     "infra": {"aws", "azure", "microsoft azure", "docker", "kubernetes", "nginx", "ci/cd", "coolify", "linux"},
@@ -89,11 +179,7 @@ def experiences(apps):
             company = Company.objects.create(name=name, slug=unique_slug(slugify(name), taken, 140))
         job.company_ref = company
 
-        if (
-            name.lower() == "amalitech"
-            and job.role == OLD_AMALITECH["role"]
-            and job.period == OLD_AMALITECH["period"]
-        ):
+        if name.lower() == "amalitech" and job.role == OLD_AMALITECH["role"] and job.period == OLD_AMALITECH["period"]:
             job.role = APPRENTICESHIP["role"]
             job.period = APPRENTICESHIP["period"]
             job.summary = APPRENTICESHIP["summary"]
