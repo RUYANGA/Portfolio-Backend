@@ -22,7 +22,8 @@ from rest_framework.views import APIView
 
 from apps.booking.models import MeetingType
 from apps.caching import Tag, cached, cached_response
-from apps.portfolio.models import Certification, Experience, Lab, Profile, Project, SkillGroup, split_commas
+from apps.portfolio import queries
+from apps.portfolio.models import Certification, Lab, Profile, Project, Skill, split_commas
 
 LIST_LIMIT = 5  # keep responses short enough to read in the panel
 
@@ -86,7 +87,7 @@ class RandomSkillGroupView(RandomPickView):
     def pool(self) -> list[dict]:
         return [
             {"group": group.name, "count": len(skills), "skills": skills[: LIST_LIMIT + 1]}
-            for group in SkillGroup.objects.all()
+            for group in queries.skill_groups()
             for skills in [group.skill_list]
         ]
 
@@ -123,12 +124,13 @@ class CurrentExperienceView(APIView):
 
     @staticmethod
     def build() -> dict:
-        job = Experience.objects.filter(is_current=True).first() or Experience.objects.first()
+        jobs = queries.experiences()
+        job = jobs.filter(is_current=True).first() or jobs.first()
         if job is None:
             raise NotFound
         return {
             "role": job.role,
-            "company": job.company,
+            "company": job.company.name,
             "period": job.period,
             "current": job.is_current,
             "technologies": split_commas(job.technologies)[:LIST_LIMIT],
@@ -153,7 +155,7 @@ class StatsView(APIView):
             "in_production": Project.objects.filter(status=Project.Status.PRODUCTION).count(),
             "cloud_labs": Lab.objects.count(),
             "certifications": Certification.objects.count(),
-            "skills": sum(len(g.skill_list) for g in SkillGroup.objects.all()),
+            "skills": Skill.objects.count(),
             "meeting_types": MeetingType.objects.filter(is_active=True).count(),
             "open_to_work": bool(profile and profile.available_for_work),
         }

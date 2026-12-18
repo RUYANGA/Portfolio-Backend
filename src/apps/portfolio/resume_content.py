@@ -12,7 +12,8 @@ from typing import Any
 from django.conf import settings
 from django.core.exceptions import ValidationError
 
-from .models import Certification, Education, Experience, Profile, Project, SkillGroup, split_commas, split_lines
+from . import queries
+from .models import Certification, Education, Profile, Project, split_commas
 from .resume_pdf import SECTIONS, TITLES
 
 SEED_FILE = Path(settings.BASE_DIR) / "seed" / "resume.json"
@@ -143,16 +144,16 @@ def from_portfolio() -> dict[str, Any]:
                 "linkedin": _social(profile, "linkedin"),
             },
             "summary": profile.summary if profile else "",
-            "skills": [{"group": g.name, "items": ", ".join(g.skill_list)} for g in SkillGroup.objects.all()],
+            "skills": [{"group": g.name, "items": ", ".join(g.skill_list)} for g in queries.skill_groups()],
             "experience": [
                 {
                     "role": job.role,
-                    "company": job.company,
+                    "company": job.company.name,
                     "location": job.location,
                     "period": job.period,
-                    "bullets": split_lines(job.highlights) or ([job.summary] if job.summary else []),
+                    "bullets": job.highlight_list or ([job.summary] if job.summary else []),
                 }
-                for job in Experience.objects.all()
+                for job in queries.experiences()
             ],
             "projects": [
                 {
