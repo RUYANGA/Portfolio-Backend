@@ -10,31 +10,40 @@ from rest_framework.response import Response
 
 from apps.booking.models import Booking
 from apps.caching import invalidate_model
+from apps.portfolio import queries
 from apps.portfolio.models import (
     Certification,
+    Company,
     ContactMessage,
     ContactSubject,
     Education,
     Experience,
+    ImpactMetric,
     Lab,
     Profile,
     Project,
+    Skill,
     SkillGroup,
     SocialLink,
+    Testimonial,
 )
 
 from .auth import AdminAPIView, ExpiringTokenAuthentication
 from .serializers import (
     CertificationAdminSerializer,
+    CompanyAdminSerializer,
     ContactMessageAdminSerializer,
     ContactSubjectAdminSerializer,
     EducationAdminSerializer,
     ExperienceAdminSerializer,
+    ImpactMetricAdminSerializer,
     LabAdminSerializer,
     ProfileAdminSerializer,
     ProjectAdminSerializer,
+    SkillAdminSerializer,
     SkillGroupAdminSerializer,
     SocialLinkAdminSerializer,
+    TestimonialAdminSerializer,
 )
 
 
@@ -119,18 +128,63 @@ class SocialLinkAdminViewSet(AdminViewSet):
 
 
 class SkillGroupAdminViewSet(AdminViewSet):
-    queryset = SkillGroup.objects.all()
+    queryset = queries.skill_groups()
     serializer_class = SkillGroupAdminSerializer
+
+    def get_queryset(self):
+        return queries.skill_groups()
+
+
+class SkillAdminViewSet(AdminViewSet):
+    """Single skills: proficiency and the core-stack flag. ?group=<id> lists one category."""
+
+    queryset = Skill.objects.select_related("group")
+    serializer_class = SkillAdminSerializer
+
+    def get_queryset(self):
+        qs = Skill.objects.select_related("group")
+        group = self.request.query_params.get("group")
+        return qs.filter(group_id=int(group)) if group and group.isdigit() else qs
+
+
+class CompanyAdminViewSet(AdminViewSet):
+    queryset = Company.objects.all()
+    serializer_class = CompanyAdminSerializer
+
+    def perform_destroy(self, instance):
+        if instance.roles.exists():
+            raise exceptions.ValidationError({"detail": "Move or delete this company's roles first."})
+        instance.delete()
 
 
 class ExperienceAdminViewSet(AdminViewSet):
-    queryset = Experience.objects.all()
+    queryset = queries.experiences()
     serializer_class = ExperienceAdminSerializer
+
+    def get_queryset(self):
+        return queries.experiences()
 
 
 class ProjectAdminViewSet(AdminViewSet):
     queryset = Project.objects.all()
     serializer_class = ProjectAdminSerializer
+
+
+class ImpactMetricAdminViewSet(AdminViewSet):
+    """A project's measurable results. ?project=<id> lists one project's."""
+
+    queryset = ImpactMetric.objects.all()
+    serializer_class = ImpactMetricAdminSerializer
+
+    def get_queryset(self):
+        project = self.request.query_params.get("project")
+        qs = ImpactMetric.objects.all()
+        return qs.filter(project_id=int(project)) if project and project.isdigit() else qs
+
+
+class TestimonialAdminViewSet(AdminViewSet):
+    queryset = Testimonial.objects.all()
+    serializer_class = TestimonialAdminSerializer
 
 
 class LabAdminViewSet(AdminViewSet):

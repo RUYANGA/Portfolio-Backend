@@ -40,7 +40,7 @@ class LiveApiTests(SeedTestCase):
         current = Experience.objects.filter(is_current=True).first() or Experience.objects.first()
         assert current is not None
         data = self.get("experience/current/")
-        self.assertEqual((data["role"], data["company"]), (current.role, current.company))
+        self.assertEqual((data["role"], data["company"]), (current.role, current.company.name))
 
     def test_stats_reflect_the_database(self):
         data = self.get("stats/")

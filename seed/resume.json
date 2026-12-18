@@ -44,16 +44,18 @@
       ]
     },
     {
-      "role": "Backend Engineer",
+      "role": "Backend & AI Engineering Apprentice",
       "company": "AmaliTech",
       "location": "Kigali, Rwanda",
-      "period": "Sept 2025 – Aug 2026",
+      "period": "Jun 2026 – Dec 2026",
       "bullets": [
-        "Designed and built AI-powered backend microservices in Python, integrating AI/LLM capabilities into production APIs.",
-        "Implemented event-driven communication between microservices with Apache Kafka for reliable, asynchronous processing.",
-        "Deployed and maintained backend services on AWS with containerized, CI/CD-driven release workflows.",
-        "Used Redis for caching, session management, and queueing to reduce latency and improve throughput.",
-        "Worked in an Agile/Scrum team, contributing to sprint planning, code reviews, and cross-functional delivery with product and QA."
+        "Completed a structured, mentor-led backend and AI engineering apprenticeship focused on building production-ready Python services.",
+        "Built RESTful APIs with Django and Django REST Framework, and high-performance asynchronous services with FastAPI (Pydantic validation, auto-generated OpenAPI documentation).",
+        "Integrated AI into backend services: LLM API integration, prompt engineering, and AI-powered endpoints served through FastAPI and Django.",
+        "Designed and developed microservices communicating through event-driven patterns with Apache Kafka for reliable, loosely coupled, asynchronous processing.",
+        "Containerized services with Docker and deployed them to AWS using CI/CD pipelines, applying cloud best practices for security, scalability, and cost.",
+        "Applied professional backend practices: PostgreSQL data modeling, Redis caching, JWT/OAuth2 authentication, automated testing with Pytest, logging, and monitoring.",
+        "Worked in Agile/Scrum teams on real project work, taking part in sprint planning, code reviews, and pair programming with senior engineers."
       ]
     },
     {
