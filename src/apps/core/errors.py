@@ -75,7 +75,8 @@ def exception_handler(exc: Exception, context: dict) -> Response | None:
         details = {k: v for k, v in details.items() if k != "detail"} or details
         message = "Some fields need attention." if len(details) > 1 else _first_message(detail)
     elif isinstance(exc, exceptions.Throttled):
-        details = {"retry_after": exc.wait and int(exc.wait)}
+        wait = getattr(exc, "wait", None)  # set by DRF at runtime; missing from its type stubs
+        details = {"retry_after": int(wait) if wait is not None else None}
         message = "Too many requests. Try again later."
     else:
         details = {}
