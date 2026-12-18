@@ -2,20 +2,15 @@ from django.contrib import admin
 from django.utils.html import format_html
 
 from apps.portfolio.models import (
-    Achievement,
     Certification,
-    Company,
     ContactMessage,
     Education,
     Experience,
-    ImpactMetric,
     Lab,
     Profile,
     Project,
-    Skill,
     SkillGroup,
     SocialLink,
-    Testimonial,
 )
 
 admin.site.site_header = "Portfolio admin"
@@ -48,7 +43,7 @@ class ProfileAdmin(admin.ModelAdmin):
     fieldsets = [
         ("Identity", {"fields": ["name", "title", "headline", "location", "email", "phone"]}),
         ("About", {"fields": ["summary", "about", "years_experience"]}),
-        ("Files", {"fields": ["photo", "photo_alt", "photo_preview", "cv_file"]}),
+        ("Files", {"fields": ["photo", "photo_preview", "cv_file"]}),
         ("Availability", {"fields": ["available_for_work", "availability_text"]}),
         (
             "Section headings and intros",
@@ -79,61 +74,27 @@ class ProfileAdmin(admin.ModelAdmin):
         return False
 
 
-class SkillInline(admin.TabularInline):
-    model = Skill
-    extra = 0
-    fields = ["name", "proficiency", "is_core", "order"]
-
-
 @admin.register(SkillGroup)
 class SkillGroupAdmin(admin.ModelAdmin):
-    inlines = [SkillInline]
-    list_display = ["name", "order"]
+    list_display = ["name", "skills", "order"]
     list_editable = ["order"]
-    search_fields = ["name", "items__name"]
-
-
-@admin.register(Company)
-class CompanyAdmin(admin.ModelAdmin):
-    list_display = ["name", "slug", "website_url"]
-    prepopulated_fields = {"slug": ["name"]}
-    search_fields = ["name"]
-
-
-class AchievementInline(admin.TabularInline):
-    model = Achievement
-    extra = 0
-    fields = ["text", "metric", "order"]
+    search_fields = ["name", "skills"]
 
 
 @admin.register(Experience)
 class ExperienceAdmin(admin.ModelAdmin):
-    inlines = [AchievementInline]
-    list_display = ["role", "company", "employment_type", "period", "is_current", "order"]
-    list_editable = ["order"]
-    list_filter = ["employment_type", "is_current", "company"]
-    list_select_related = ["company"]
-    search_fields = ["role", "company__name", "technologies"]
-    readonly_fields = ["period", "is_current"]
+    list_display = ["role", "company", "period", "is_current", "order"]
+    list_editable = ["is_current", "order"]
+    list_filter = ["is_current"]
+    search_fields = ["role", "company", "highlights", "technologies"]
     fieldsets = [
-        (None, {"fields": ["role", "company", "employment_type", "location", "order"]}),
-        (
-            "Dates",
-            {"fields": [("start_date", "start_precision"), ("end_date", "end_precision"), "period", "is_current"]},
-        ),
-        ("Details", {"fields": ["summary", "technologies"]}),
+        (None, {"fields": ["role", "company", "location", "period", "is_current", "order"]}),
+        ("Details", {"fields": ["summary", "highlights", "technologies"]}),
     ]
-
-
-class ImpactMetricInline(admin.TabularInline):
-    model = ImpactMetric
-    extra = 0
-    fields = ["label", "value", "unit", "context", "order"]
 
 
 @admin.register(Project)
 class ProjectAdmin(admin.ModelAdmin):
-    inlines = [ImpactMetricInline]
     list_display = ["thumbnail", "title", "status", "featured", "order"]
     list_display_links = ["thumbnail", "title"]
     list_editable = ["status", "featured", "order"]
@@ -144,23 +105,8 @@ class ProjectAdmin(admin.ModelAdmin):
     fieldsets = [
         (None, {"fields": ["title", "slug", "tagline", "status", "featured", "order"]}),
         ("Links", {"fields": ["url", "repo_url"]}),
-        (
-            "Images",
-            {
-                "fields": [
-                    "cover_image",
-                    "cover_image_alt",
-                    "cover_preview",
-                    "architecture_diagram",
-                    "architecture_alt_text",
-                ]
-            },
-        ),
-        (
-            "Case study",
-            {"fields": ["description", "problem", "approach", "challenges", "role", "team_size", "duration"]},
-        ),
-        ("Tech stack", {"fields": ["stack", "stack_backend", "stack_frontend", "stack_infra", "stack_data"]}),
+        ("Cover image", {"fields": ["cover_image", "cover_preview"]}),
+        ("Case study", {"fields": ["description", "problem", "approach", "stack"]}),
     ]
 
     @admin.display(description="")
@@ -181,8 +127,8 @@ class LabAdmin(admin.ModelAdmin):
     search_fields = ["title", "summary", "services"]
     readonly_fields = ["diagram_preview"]
     fieldsets = [
-        (None, {"fields": ["title", "slug", "category", "provider", "completed", "repo_url", "order"]}),
-        ("Architecture diagram", {"fields": ["diagram", "diagram_alt", "diagram_preview"]}),
+        (None, {"fields": ["title", "category", "provider", "completed", "repo_url", "order"]}),
+        ("Architecture diagram", {"fields": ["diagram", "diagram_preview"]}),
         ("Details", {"fields": ["summary", "highlights", "services"]}),
     ]
 
@@ -209,7 +155,7 @@ class CertificationAdmin(admin.ModelAdmin):
     list_filter = ["issuer", "year"]
     search_fields = ["name", "issuer"]
     readonly_fields = ["image_preview"]
-    fields = ["name", "issuer", "year", "credential_url", "image", "image_alt", "image_preview", "order"]
+    fields = ["name", "issuer", "year", "credential_url", "image", "image_preview", "order"]
 
     @admin.display(description="")
     def thumbnail(self, obj):
@@ -218,14 +164,6 @@ class CertificationAdmin(admin.ModelAdmin):
     @admin.display(description="Current image")
     def image_preview(self, obj):
         return preview(obj.image, 180)
-
-
-@admin.register(Testimonial)
-class TestimonialAdmin(admin.ModelAdmin):
-    list_display = ["name", "title", "company", "is_published", "order"]
-    list_editable = ["is_published", "order"]
-    list_filter = ["is_published"]
-    search_fields = ["name", "company", "quote"]
 
 
 @admin.register(ContactMessage)

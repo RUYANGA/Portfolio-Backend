@@ -11,9 +11,17 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.caching import Tag, cached_response
-from apps.portfolio import queries
 from apps.portfolio.emails import contact_notification
-from apps.portfolio.models import Certification, ContactSubject, Education, Profile, Project
+from apps.portfolio.models import (
+    Certification,
+    ContactSubject,
+    Education,
+    Experience,
+    Lab,
+    Profile,
+    Project,
+    SkillGroup,
+)
 
 from .serializers import (
     CertificationSerializer,
@@ -41,10 +49,10 @@ class PortfolioView(APIView):
         profile = Profile.objects.prefetch_related("socials").first()
         return {
             "profile": ProfileSerializer(profile, context=ctx).data if profile else None,
-            "skill_groups": SkillGroupSerializer(queries.skill_groups(), many=True).data,
-            "experiences": ExperienceSerializer(queries.experiences(), many=True).data,
+            "skill_groups": SkillGroupSerializer(SkillGroup.objects.all(), many=True).data,
+            "experiences": ExperienceSerializer(Experience.objects.all(), many=True).data,
             "projects": ProjectSerializer(Project.objects.all(), many=True, context=ctx).data,
-            "labs": LabSerializer(queries.labs(), many=True, context=ctx).data,
+            "labs": LabSerializer(Lab.objects.all(), many=True, context=ctx).data,
             "education": EducationSerializer(Education.objects.all(), many=True).data,
             "certifications": CertificationSerializer(Certification.objects.all(), many=True, context=ctx).data,
             "contact_subjects": list(ContactSubject.objects.filter(is_active=True).values_list("label", flat=True)),
@@ -61,7 +69,7 @@ class ProfileView(APIView):
     def build(request) -> dict:
         profile = get_object_or_404(Profile.objects.prefetch_related("socials"))
         data = ProfileSerializer(profile, context={"request": request}).data
-        first_group = queries.skill_groups().first()
+        first_group = SkillGroup.objects.first()
         return {
             "name": data["name"],
             "title": data["title"],

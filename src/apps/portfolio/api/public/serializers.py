@@ -1,9 +1,4 @@
-"""
-Serializers for the original public API (/api/...), which the site uses today.
-
-Their response shapes are kept as they were; new fields are only added. The versioned API in
-api/v1/ is the one to build on.
-"""
+"""Serializers for the public, read-only API the site uses."""
 
 from rest_framework import serializers
 
@@ -45,9 +40,9 @@ class ProfileSerializer(serializers.ModelSerializer):
             "about",
             "location",
             "email",
+            "secondary_email",
             "phone",
             "photo",
-            "photo_alt",
             "cv_file",
             "available_for_work",
             "years_experience",
@@ -82,7 +77,6 @@ class SkillGroupSerializer(serializers.ModelSerializer):
 
 
 class ExperienceSerializer(serializers.ModelSerializer):
-    company = serializers.CharField(source="company.name")
     highlights = serializers.SerializerMethodField()
     technologies = serializers.SerializerMethodField()
 
@@ -91,11 +85,8 @@ class ExperienceSerializer(serializers.ModelSerializer):
         fields = [
             "role",
             "company",
-            "employment_type",
             "location",
             "period",
-            "start_date",
-            "end_date",
             "is_current",
             "summary",
             "highlights",
@@ -103,7 +94,7 @@ class ExperienceSerializer(serializers.ModelSerializer):
         ]
 
     def get_highlights(self, obj):
-        return obj.highlight_list
+        return split_lines(obj.highlights)
 
     def get_technologies(self, obj):
         return split_commas(obj.technologies)
@@ -126,7 +117,6 @@ class ProjectSerializer(serializers.ModelSerializer):
             "url",
             "repo_url",
             "cover_image",
-            "cover_image_alt",
             "status",
             "status_label",
             "stack",
@@ -149,7 +139,6 @@ class LabSerializer(serializers.ModelSerializer):
         model = Lab
         fields = [
             "title",
-            "slug",
             "category",
             "provider",
             "summary",
@@ -157,7 +146,6 @@ class LabSerializer(serializers.ModelSerializer):
             "services",
             "repo_url",
             "diagram",
-            "diagram_alt",
             "completed",
         ]
 
@@ -182,7 +170,7 @@ class CertificationSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Certification
-        fields = ["name", "issuer", "year", "credential_url", "image", "image_alt"]
+        fields = ["name", "issuer", "year", "credential_url", "image"]
 
     def get_image(self, obj):
         return absolute(self.context.get("request"), obj.image)
