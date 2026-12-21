@@ -1,6 +1,7 @@
 # CI: quality gates for every pull request.
 #
-#   lint (pre-commit: black, isort, flake8, mypy + hygiene) → tests on PostgreSQL 16 + Redis 7 → Docker build check
+#   lint (pre-commit: black, isort, flake8, mypy, bandit + hygiene) → tests with coverage on PostgreSQL 16 + Redis 7
+#   → Docker build check
 #
 # Nothing is published here and no credentials are used. Publishing the image happens in
 # release.yml when a pull request is merged to main.
@@ -25,7 +26,7 @@ env:
 
 jobs:
   lint:
-    name: Lint (pre-commit · black · isort · flake8 · mypy)
+    name: Lint (pre-commit · black · isort · flake8 · mypy · bandit)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -101,8 +102,14 @@ jobs:
       - name: Migrations are up to date
         run: python manage.py makemigrations --check --dry-run
 
-      - name: Run tests
-        run: python manage.py test apps --verbosity 2
+      - name: Run tests (with coverage)
+        run: coverage run manage.py test apps --verbosity 2
+
+      # Fails the build if coverage drops below the floor in pyproject.toml ([tool.coverage.report]).
+      - name: Coverage report
+        run: |
+          coverage report
+          coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"
 
       - name: Production settings refuse a placeholder secret
         run: |

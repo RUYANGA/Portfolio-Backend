@@ -74,11 +74,22 @@ pre-commit install            # checks run automatically on every commit
 pre-commit run --all-files    # run them on everything now
 ```
 
-Hooks: Black (formatting), isort (imports), Flake8 with Bugbear (lint), mypy with the Django and
-DRF plugins (types: it knows your models' fields and querysets), plus whitespace, YAML/TOML,
-merge-conflict, private-key and large-file checks. Settings: `pyproject.toml`, `.flake8`.
+| Check | Tool | What it catches |
+|---|---|---|
+| Formatting | Black, isort | Style and import order, fixed automatically |
+| Lint | Flake8 + Bugbear | Unused code, likely bugs, functions that grow too complex |
+| Types | mypy + Django/DRF plugins | Wrong types, bad model fields and querysets |
+| Security | Bandit | Risky calls (unsafe URL opening, weak randomness for secrets, shell use…). Deliberate exceptions are marked `# nosec <id>` with the reason on the line above |
+| Hygiene | pre-commit hooks | Whitespace, YAML/TOML, merge conflicts, private keys, large files |
+| Tests | Django test runner + coverage | CI fails if total coverage drops below `fail_under` in `pyproject.toml` (85%) |
 
-Run the type checker on its own with `mypy` (it reads `pyproject.toml`).
+Settings live in `pyproject.toml` and `.flake8`. Run the tools on their own:
+
+```bash
+mypy                                   # types
+bandit -c pyproject.toml -r src        # security
+coverage run manage.py test apps && coverage report   # tests + coverage
+```
 
 ## CI/CD (GitHub Actions)
 

@@ -22,7 +22,9 @@ content = {
 from io import BytesIO
 from pathlib import Path
 from typing import Any
-from xml.sax.saxutils import escape
+
+# Security lint (bandit B406): escapes our own text for ReportLab; parses nothing.
+from xml.sax.saxutils import escape  # nosec B406
 
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY

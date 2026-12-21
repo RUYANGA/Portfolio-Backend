@@ -49,6 +49,17 @@ repos:
         additional_dependencies: [flake8-bugbear==26.11.22]
         exclude: /migrations/
 
+  - repo: https://github.com/PyCQA/bandit
+    rev: 1.9.4
+    hooks:
+      - id: bandit
+        name: bandit (security)
+        # Settings in pyproject.toml ([tool.bandit]); tests, migrations and test settings are skipped.
+        args: ["-c", "pyproject.toml", "-q"]
+        additional_dependencies: ["bandit[toml]"]
+        files: ^src/
+        exclude: (/tests/|/tests\.py$|/test_[^/]*\.py$|/migrations/|settings/test\.py$)
+
   - repo: https://github.com/pre-commit/mirrors-mypy
     rev: v2.4.1
     hooks:
