@@ -21,11 +21,12 @@ backend/
 │   │   ├── caching.py         shared Redis cache: tags, invalidation, ETags
 │   │   ├── assistant/         "Ask Merci's AI" chat → /api/assistant/chat/
 │   │   │   ├── interfaces/api/    views.py, serializers.py, throttles.py, urls.py (HTTP layer)
-│   │   │   ├── services/          chat.py (streaming + logging), knowledge.py (context), prompts.py
-│   │   │   ├── clients/llm.py     OpenAI-compatible model API (Groq by default)
+│   │   │   ├── services/          chat.py (streaming + logging), knowledge.py (context), prompts.py, visitor.py
+│   │   │   ├── agent/             LangGraph agent: graph.py, tools.py, memory.py
+│   │   │   ├── clients/llm.py     runs the agent on an OpenAI-compatible API (Groq by default)
 │   │   │   ├── models/            ChatLog
 │   │   │   ├── exceptions.py  constants.py  admin.py
-│   │   │   └── tests/             helpers + test_knowledge, test_chat_api, test_throttle
+│   │   │   └── tests/             helpers + chat API, agent, tools, memory, visitor, prompt tests
 │   │   └── portfolio/
 │   │       ├── api/
 │   │       │   ├── public/        serializers.py, views.py, urls.py   → /api/...
@@ -271,8 +272,21 @@ answer as Server-Sent Events. The site's chat widget calls it from the browser.
   skills, education, certifications, contact topics and booking options from the database and
   writes them as compact Markdown. Nothing about Merci is hardcoded. The text is cached
   (`ASSISTANT_CONTEXT_TTL`, 10 minutes) and any save in the dashboard clears it at once.
-- **The model** is called from the server only, through any OpenAI-compatible API (Groq by
-  default). The key never reaches the browser.
+- **The agent** is a LangGraph graph (`agent/graph.py`): a model node (LangChain `ChatOpenAI`
+  on any OpenAI-compatible API, Groq by default) that may call tools, and a tool node, looping
+  at most `AGENT_MAX_ITERATIONS` model calls per answer. It runs on the server only; the key
+  never reaches the browser. Tokens stream to the visitor as they are generated.
+- **Tools** (`agent/tools.py`, read-only): `current_time` (the time in any IANA time zone) and
+  `booking_availability` (the next free call slots from the real booking calendar, in the
+  visitor's time zone).
+- **Memory** (`agent/memory.py`): LangGraph's `InMemorySaver`, keyed by the chat's session id,
+  so follow-up questions remember earlier ones (for example the visitor's name). Idle chats are
+  forgotten after `ASSISTANT_MEMORY_TTL` and at most `ASSISTANT_MEMORY_MAX_THREADS` are kept.
+  Memory is per server process (lost on restart, not shared by workers), so the widget still
+  sends recent history and the agent starts from it when it doesn't know the chat.
+- **Visitor location** (`services/visitor.py`): the widget sends the browser's time zone and the
+  country and city the host (Vercel) derives from the connection. Dates, times and booking slots
+  are given in the visitor's local time. Validated strictly, used only for the answer, never stored.
 - **Protection**: per-IP limit (`ASSISTANT_RATE_LIMIT`), question length cap
   (`ASSISTANT_MAX_MESSAGE_CHARS`), only the last `ASSISTANT_MAX_HISTORY` messages are sent,
   output cap (`ASSISTANT_MAX_TOKENS`), CORS from `CORS_ALLOWED_ORIGINS`. Every error reaches the
@@ -297,9 +311,13 @@ Set these in `.env` (see `.env.example`):
 | `ASSISTANT_MAX_HISTORY` | `10` | Recent messages sent with each question. |
 | `ASSISTANT_CONTEXT_TTL` | `600` (with Redis) | Seconds the portfolio context is cached. |
 | `ASSISTANT_LOG_CHATS` | `true` | Store questions and answers. |
+| `AGENT_MAX_ITERATIONS` | `6` | Most model calls per answer (each tool round adds one). |
+| `ASSISTANT_MEMORY_TTL` | `3600` | Seconds an idle chat is remembered. |
+| `ASSISTANT_MEMORY_MAX_THREADS` | `500` | Most chats remembered per server process. |
 
 Check your provider's limits: Groq's free tier allows a fixed number of requests per day per
-model, and when they run out visitors see "try again in a moment" until the quota resets.
+model, and when they run out visitors see "try again in a moment" until the quota resets. A
+question that uses a tool takes two model requests.
 
 ### Changing how it answers
 

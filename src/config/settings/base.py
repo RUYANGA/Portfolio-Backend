@@ -258,6 +258,12 @@ ASSISTANT_MAX_HISTORY = int(env("ASSISTANT_MAX_HISTORY", "10"))
 ASSISTANT_CONTEXT_TTL = int(env("ASSISTANT_CONTEXT_TTL", "600" if REDIS_URL else "0"))
 # Keep each question and answer (never the IP) in the ChatLog table.
 ASSISTANT_LOG_CHATS = env_bool("ASSISTANT_LOG_CHATS", True)
+# The LangGraph agent: most model calls per answer (each tool round adds one).
+ASSISTANT_MAX_ITERATIONS = int(env("ASSISTANT_MAX_ITERATIONS") or env("AGENT_MAX_ITERATIONS", "6"))
+# In-memory conversation memory per server process: chats idle longer than this many seconds are
+# forgotten, and at most this many are kept.
+ASSISTANT_MEMORY_TTL = int(env("ASSISTANT_MEMORY_TTL", "3600"))
+ASSISTANT_MEMORY_MAX_THREADS = int(env("ASSISTANT_MEMORY_MAX_THREADS", "500"))
 
 # ---------- Logging (to stdout, so Docker collects it) ----------
 LOGGING = {

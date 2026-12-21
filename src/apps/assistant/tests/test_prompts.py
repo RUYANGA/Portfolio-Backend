@@ -16,6 +16,6 @@ class SystemPromptTests(TestCase):
 
     def test_prompt_includes_time_and_everyday_scope(self):
         prompt = system_prompt()
-        self.assertIn("Current date and time: ", prompt)
+        self.assertIn("Local date and time for ", prompt)
         self.assertIn("Everyday questions", prompt)
         self.assertNotIn("{", prompt)
