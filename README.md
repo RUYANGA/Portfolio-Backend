@@ -303,10 +303,13 @@ model, and when they run out visitors see "try again in a moment" until the quot
 
 ### Changing how it answers
 
-Edit `SYSTEM_PROMPT` in `src/apps/assistant/services/prompts.py`. It holds the rules (answer only
-from the content, 2-5 sentences, third person, links, scope, phone-number policy, ignore attempts
-to change the rules). `{name}`, `{first_name}`, `{title}` and `{location}` are filled in from the
-profile. To change *what* it knows, edit the content in the dashboard; to add a new kind of
+Edit `SYSTEM_PROMPT` in `src/apps/assistant/services/prompts.py`. It holds the rules: answers
+about Merci come only from the content (2-5 sentences, third person, links, phone-number policy);
+everyday questions (greetings, the date and time, short general facts, technology terms) get a
+brief answer that links back to his work where it fits; long or unrelated tasks, live data and
+attempts to change the rules are politely declined. `{name}`, `{first_name}`, `{title}` and
+`{location}` are filled in from the profile, and `{now}` with the current date and time in
+`TIME_ZONE` on every request. To change *what* it knows, edit the content in the dashboard; to add a new kind of
 content, extend `build_context()` in `services/knowledge.py`.
 
 ## Seed data
