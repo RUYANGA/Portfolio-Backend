@@ -295,7 +295,7 @@ answer as Server-Sent Events. The site's chat widget calls it from the browser.
 - **Logs**: each question and answer is stored in `ChatLog` with the visitor's approximate city
   and country (never the IP). Read them in the dashboard under *AI chats*: totals, questions per
   day and top countries, conversations grouped by chat session with where they came from, search,
-  "issues" (declined, cut off, errors) and country filters, and delete. The dashboard
+  "issues" (declined, cut off, errors) and country filters, and delete one chat or all logs. The dashboard
   API is `/api/admin/assistant/` (`summary/`, `conversations/`, `conversations/<key>/`, staff
   token). With `DJANGO_ADMIN_ENABLED=true` they're also in Django admin, read-only.
 

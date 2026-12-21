@@ -123,3 +123,9 @@ class ChatLogAdminApiTests(TestCase):
     def test_filter_by_country(self):
         keys = [c["key"] for c in self.get("conversations/", country="rw").json()["results"]]
         self.assertEqual(keys, ["tab-b"])
+
+    def test_delete_all_logs(self):
+        self.assertEqual(self.client.delete(URL + "conversations/").status_code, 401)  # staff only
+        res = self.client.delete(URL + "conversations/", **self.auth)
+        self.assertEqual(res.json(), {"deleted": 5})
+        self.assertFalse(ChatLog.objects.exists())

@@ -4,6 +4,7 @@ Dashboard endpoints for the AI assistant's chat logs, under /api/admin/assistant
 summary/                    GET     totals, questions per day, top countries   ?days=1..365 (default 30)
 conversations/              GET     conversations, newest first    ?days= &q=text &outcome=issues|<outcome>
                                                                    &country=<ISO code> &page=
+                            DELETE  delete every chat log (all time); returns {"deleted": n}
 conversations/<key>/        GET     every question and answer of one conversation
                             DELETE  delete that conversation
 
@@ -171,6 +172,10 @@ class ConversationListView(AdminAPIView):
             grouped.setdefault(key_of(log), []).append(log)
         results = [conversation(k, grouped[k]) for k in page_keys if k in grouped]
         return Response({"count": len(keys), "page": page, "page_size": PAGE_SIZE, "results": results})
+
+    def delete(self, request: Request) -> Response:
+        deleted, _ = ChatLog.objects.all().delete()
+        return Response({"deleted": deleted})
 
 
 class ConversationDetailView(AdminAPIView):
