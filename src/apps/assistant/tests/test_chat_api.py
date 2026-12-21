@@ -51,6 +51,20 @@ class ChatEndpointTests(SeedTestCase):
         # The last 4 messages are a2, q3, a3, q4: trimmed to start at a question.
         self.assertEqual([m["content"] for m in calls[0]["messages"]], ["q3", "a3", "q4"])
 
+    def test_any_accept_header_is_served(self):
+        # Regression: the widget sends Accept: text/event-stream, which DRF used to reject with 406.
+        for accept in ("text/event-stream", "application/json", "*/*", "text/html"):
+            with self.subTest(accept=accept), mock.patch.object(llm, "stream_reply", fake_model("ok")):
+                res = ask(self.client, "Hi", HTTP_ACCEPT=accept)
+                self.assertEqual(res.status_code, 200)
+                self.assertEqual(read_events(res)[-1], {"type": "done"})
+
+    def test_errors_are_json_even_when_a_stream_was_requested(self):
+        res = ask(self.client, "x" * 501, HTTP_ACCEPT="text/event-stream")
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(res["Content-Type"], "application/json")
+        self.assertIn("500 characters", res.json()["detail"])
+
     def test_long_questions_are_rejected_with_a_friendly_message(self):
         res = ask(self.client, "x" * 501)
         self.assertEqual(res.status_code, 400)
