@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     "apps.portfolio",
     "apps.booking",
     "apps.analytics",
+    "apps.assistant",
 ]
 
 MIDDLEWARE = [
@@ -233,6 +234,30 @@ MICROSOFT_TENANT_ID = env("MICROSOFT_TENANT_ID", "")
 MICROSOFT_CLIENT_ID = env("MICROSOFT_CLIENT_ID", "")
 MICROSOFT_CLIENT_SECRET = env("MICROSOFT_CLIENT_SECRET", "")
 MICROSOFT_USER_ID = env("MICROSOFT_USER_ID", "")
+
+# ---------- AI assistant ("Ask Merci's AI", POST /api/assistant/chat/) ----------
+# Any OpenAI-compatible chat API; Groq by default. Server-side only: the key never reaches the
+# browser. Without a key the chat answers 503 and the site shows a friendly "offline" message.
+LLM_API_KEY = env("LLM_API_KEY") or env("GROQ_API_KEY")
+LLM_BASE_URL = env("LLM_BASE_URL", "https://api.groq.com/openai/v1")
+LLM_MODEL = env("LLM_MODEL", "openai/gpt-oss-120b")
+# Low temperature keeps answers close to the portfolio content.
+LLM_TEMPERATURE = float(env("LLM_TEMPERATURE", "0.2"))
+# For reasoning models (gpt-oss): low | medium | high. Empty to leave it to the provider.
+LLM_REASONING_EFFORT = env("LLM_REASONING_EFFORT", "low")
+# Most tokens one answer may use (thinking included). Answers are 2-5 sentences, so this is a cap.
+ASSISTANT_MAX_TOKENS = int(env("ASSISTANT_MAX_TOKENS", "2048"))
+ASSISTANT_TIMEOUT = float(env("ASSISTANT_TIMEOUT", "60"))
+# Questions per visitor IP, in DRF's format: 20/hour, 100/day…
+ASSISTANT_RATE_LIMIT = env("ASSISTANT_RATE_LIMIT", "20/hour")
+# Longest question accepted, and how many recent messages (questions and answers) are sent along.
+ASSISTANT_MAX_MESSAGE_CHARS = int(env("ASSISTANT_MAX_MESSAGE_CHARS", "500"))
+ASSISTANT_MAX_HISTORY = int(env("ASSISTANT_MAX_HISTORY", "10"))
+# Seconds the portfolio content given to the model is cached; any content edit clears it at once.
+# Off (0) without Redis, like API_CACHE_TTL.
+ASSISTANT_CONTEXT_TTL = int(env("ASSISTANT_CONTEXT_TTL", "600" if REDIS_URL else "0"))
+# Keep each question and answer (never the IP) in the ChatLog table.
+ASSISTANT_LOG_CHATS = env_bool("ASSISTANT_LOG_CHATS", True)
 
 # ---------- Logging (to stdout, so Docker collects it) ----------
 LOGGING = {

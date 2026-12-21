@@ -17,4 +17,6 @@ CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"
 TEST_RUNNER = "config.test_runner.CacheIsolatedRunner"
 API_CACHE_TTL = 300
 BOOKING_SLOTS_CACHE_TTL = 30
+ASSISTANT_CONTEXT_TTL = 600
+LLM_API_KEY = ""  # tests mock the model; never call the real API
 LOGGING = {"version": 1, "disable_existing_loggers": False, "root": {"level": "CRITICAL"}}
