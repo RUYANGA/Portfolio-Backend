@@ -6,6 +6,7 @@ from django.conf import settings
 from rest_framework import serializers
 
 from apps.assistant.constants import INVALID_REQUEST
+from apps.assistant.services.visitor import PLACE, Visitor, valid_zone
 
 MAX_CONVERSATION_MESSAGES = 100
 
@@ -15,9 +16,28 @@ class MessageSerializer(serializers.Serializer):
     content = serializers.CharField(max_length=4000)
 
 
+class VisitorSerializer(serializers.Serializer):
+    """Optional and best effort: anything that doesn't look right is dropped, never an error."""
+
+    time_zone = serializers.CharField(required=False, allow_blank=True, max_length=200, default="")
+    city = serializers.CharField(required=False, allow_blank=True, max_length=200, default="")
+    country = serializers.CharField(required=False, allow_blank=True, max_length=200, default="")
+
+    def validate(self, attrs: dict[str, str]) -> Visitor:
+        def place(value: str) -> str:
+            value = value.strip()
+            return value if len(value) <= 60 and PLACE.match(value) else ""
+
+        zone = attrs["time_zone"].strip()
+        return Visitor(
+            time_zone=zone if valid_zone(zone) else "", city=place(attrs["city"]), country=place(attrs["country"])
+        )
+
+
 class ChatRequestSerializer(serializers.Serializer):
     messages = MessageSerializer(many=True, allow_empty=False)
     session_id = serializers.RegexField(r"^[A-Za-z0-9_-]{0,64}$", required=False, allow_blank=True, default="")
+    visitor = VisitorSerializer(required=False, default=Visitor)
 
     def validate_messages(self, value: list[dict[str, Any]]) -> list[dict[str, str]]:
         limit = settings.ASSISTANT_MAX_MESSAGE_CHARS

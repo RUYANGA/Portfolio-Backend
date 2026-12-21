@@ -1,7 +1,9 @@
 """
 POST /api/assistant/chat/: answers questions about the portfolio, streamed as Server-Sent Events.
 
-Request:  {"messages": [{"role": "user" | "assistant", "content": "..."}], "session_id": "..."}
+Request:  {"messages": [{"role": "user" | "assistant", "content": "..."}], "session_id": "...",
+           "visitor": {"time_zone": "Europe/London", "city": "London", "country": "United Kingdom"}}
+          (visitor is optional; it is used for the answer only and never stored)
 Response: text/event-stream, one JSON object per event:
     data: {"type": "delta", "text": "..."}       part of the answer
     data: {"type": "done"}                       the answer is complete
@@ -51,11 +53,13 @@ class ChatView(APIView):
         serializer = ChatRequestSerializer(data=request.data)
         if not serializer.is_valid():
             return Response({"detail": first_error(serializer.errors)}, status=status.HTTP_400_BAD_REQUEST)
+        visitor = serializer.validated_data["visitor"]
         stream = answer_events(
-            system=system_prompt(),
+            system=system_prompt(visitor),
             context=portfolio_context(request),
             messages=serializer.validated_data["messages"],
             session_id=serializer.validated_data["session_id"],
+            time_zone=visitor.time_zone,
         )
         response = StreamingHttpResponse(stream, content_type="text/event-stream; charset=utf-8")
         response["Cache-Control"] = "no-cache, no-store"

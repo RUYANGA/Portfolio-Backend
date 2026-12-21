@@ -23,14 +23,14 @@ def event(payload: dict) -> str:
 
 
 async def answer_events(
-    system: str, context: str, messages: list[dict[str, str]], session_id: str
+    system: str, context: str, messages: list[dict[str, str]], session_id: str, time_zone: str = ""
 ) -> AsyncIterator[str]:
     started = time.monotonic()
     info = llm.ReplyInfo()
     parts: list[str] = []
     outcome = ChatLog.Outcome.ANSWERED
     try:
-        async for text in llm.stream_reply(system, context, messages, info):
+        async for text in llm.stream_reply(system, context, messages, info, session_id=session_id, time_zone=time_zone):
             parts.append(text)
             yield event({"type": "delta", "text": text})
         if info.finish_reason == "content_filter":

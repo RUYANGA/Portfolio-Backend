@@ -84,3 +84,6 @@ repos:
           - whitenoise==6.12.0
           - Pillow==11.0.0
           - openai==3.74.1
+          - langchain-core==1.9.6
+          - langchain-openai==1.8.11
+          - langgraph==1.3.5
