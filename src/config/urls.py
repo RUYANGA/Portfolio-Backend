@@ -10,6 +10,7 @@ from apps.analytics import urls as analytics_urls
 urlpatterns: list[URLPattern | URLResolver] = [
     path("api/admin/analytics/", include(analytics_urls.report)),
     path("api/admin/booking/", include("apps.booking.admin_urls")),
+    path("api/admin/assistant/", include("apps.assistant.interfaces.api.admin_urls")),
     path("api/admin/", include("apps.portfolio.api.admin.urls")),
     path("api/analytics/", include(analytics_urls.collect)),
     path("api/booking/", include("apps.booking.urls")),
