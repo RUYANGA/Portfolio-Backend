@@ -116,7 +116,7 @@ jobs:
     needs: publish
     # Version tags only publish an image; merges to main go live.
     if: github.ref == 'refs/heads/main'
-    timeout-minutes: 20
+    timeout-minutes: 30
     environment: production
     steps:
       - name: Trigger the Coolify deployment
@@ -132,7 +132,9 @@ jobs:
           fi
           # Coolify pulls the image tagged latest (pushed above) and restarts the container.
           # Coolify 4.3+ only accepts POST on the deploy endpoint.
-          curl --fail-with-body --silent --show-error --retry 3 --retry-delay 5 --request POST \
+          # Fail fast per attempt, but allow time for a temporarily unreachable Coolify to recover.
+          curl --fail-with-body --silent --show-error --connect-timeout 10 --max-time 30 \
+            --retry 30 --retry-connrefused --retry-delay 20 --retry-max-time 600 --request POST \
             --header "Authorization: Bearer $TOKEN" "$WEBHOOK"
           echo
           echo "triggered=true" >> "$GITHUB_OUTPUT"
