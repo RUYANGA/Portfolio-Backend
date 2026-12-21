@@ -4,11 +4,11 @@ pre-commit==4.7.0
 black==26.12.0
 isort==9.0.2
 flake8==7.5.0
-flake8-bugbear==26.12.10
+flake8-bugbear==26.12.17
 bandit[toml]==1.9.4
 coverage[toml]==7.18.0
 # Type checking
-mypy==2.4.1
+mypy==2.5.0
 django-stubs==5.2.9
 django-stubs-ext==5.2.9
 djangorestframework-stubs==3.16.9
