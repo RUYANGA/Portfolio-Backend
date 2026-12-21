@@ -2,8 +2,9 @@
 Where the visitor is, so answers about dates and times use their local time.
 
 The chat widget sends the browser's time zone (e.g. "Europe/London") and the country and city the
-site's host derives from the connection. None of it is stored. Location names are short, letters
-only, and treated as data in the prompt.
+site's host derives from the connection. The city and country are saved with the chat log so the
+owner can see where questions come from; the IP address is never seen here. Location names are
+short, letters only, and treated as data in the prompt.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from django.utils import timezone
 
 # Up to four words of letters, e.g. "Kigali", "New York", "Côte d'Ivoire", "Bosnia and Herzegovina".
+COUNTRY_CODE = re.compile(r"^[A-Z]{2}$")
 PLACE = re.compile(r"^[^\W\d_]+(?:[ '’.-][^\W\d_]+){0,3}\.?$")
 
 
@@ -40,6 +42,7 @@ class Visitor:
     time_zone: str = ""
     city: str = ""
     country: str = ""
+    country_code: str = ""
 
     @property
     def place(self) -> str:
