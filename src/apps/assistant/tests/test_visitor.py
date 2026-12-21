@@ -46,7 +46,9 @@ class VisitorPromptTests(TestCase):
         with mock.patch("django.utils.timezone.now", return_value=NOW):
             prompt = system_prompt(Visitor("America/New_York", "New York", "United States"))
         self.assertIn('appears to be in "New York, United States"', prompt)
-        self.assertIn("Their time zone is America/New_York, where it is now Monday 21 December 2026, 14:55 (UTC-05:00)", prompt)
+        self.assertIn(
+            "Their time zone is America/New_York, where it is now Monday 21 December 2026, 14:55 (UTC-05:00)", prompt
+        )
         self.assertIn(": Monday 21 December 2026, 21:55 (Africa/Kigali, UTC+02:00)", prompt)
 
     def test_unknown_visitor_is_said_plainly(self):

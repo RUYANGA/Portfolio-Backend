@@ -17,7 +17,8 @@ class CurrentTimeTests(TestCase):
         with mock.patch("django.utils.timezone.now", return_value=NOW):
             self.assertEqual(tools.describe_time(), "Monday 21 December 2026, 21:55 in Africa/Kigali (UTC+02:00)")
             self.assertEqual(
-                tools.describe_time("America/New_York"), "Monday 21 December 2026, 14:55 in America/New_York (UTC-05:00)"
+                tools.describe_time("America/New_York"),
+                "Monday 21 December 2026, 14:55 in America/New_York (UTC-05:00)",
             )
 
     def test_unknown_zone_is_explained(self):

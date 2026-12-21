@@ -14,8 +14,8 @@ from django.utils import timezone
 from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import BaseTool, tool
 
-from apps.booking.availability import available_slots
 from apps.assistant.services.visitor import valid_zone
+from apps.booking.availability import available_slots
 from apps.booking.models import BookingSettings, MeetingType
 
 MAX_SLOTS = 6
