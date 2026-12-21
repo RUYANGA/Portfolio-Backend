@@ -1,13 +1,16 @@
 """
 Dashboard endpoints for the AI assistant's chat logs, under /api/admin/assistant/ (staff token).
 
-summary/                    GET     totals and questions per day   ?days=1..365 (default 30)
-conversations/              GET     conversations, newest first    ?days= &q=text &outcome=issues|<outcome> &page=
+summary/                    GET     totals, questions per day, top countries   ?days=1..365 (default 30)
+conversations/              GET     conversations, newest first    ?days= &q=text &outcome=issues|<outcome>
+                                                                   &country=<ISO code> &page=
+                            DELETE  delete every chat log (all time); returns {"deleted": n}
 conversations/<key>/        GET     every question and answer of one conversation
                             DELETE  delete that conversation
 
 A conversation is every question sent from one chat session. Logs without a session id are their
-own conversation, keyed "log.<id>" (a dot never appears in session ids).
+own conversation, keyed "log.<id>" (a dot never appears in session ids). Locations are the
+approximate city and country the site's host derives from the visitor's connection (no IP).
 """
 
 from __future__ import annotations
@@ -27,6 +30,7 @@ from apps.assistant.models import ChatLog
 from apps.portfolio.api.admin.auth import AdminAPIView
 
 PAGE_SIZE = 25
+TOP_COUNTRIES = 6
 ISSUES = [ChatLog.Outcome.DECLINED, ChatLog.Outcome.TRUNCATED, ChatLog.Outcome.ERROR]
 
 
@@ -63,6 +67,15 @@ def exchange(log: ChatLog) -> dict[str, Any]:
         "output_tokens": log.output_tokens,
         "duration_ms": log.duration_ms,
         "created_at": log.created_at,
+        **location(log),
+    }
+
+
+def location(log: ChatLog | None) -> dict[str, str]:
+    return {
+        "country_code": log.country_code if log else "",
+        "country": log.country if log else "",
+        "city": log.city if log else "",
     }
 
 
@@ -78,6 +91,8 @@ def conversation(key: str, logs: list[ChatLog]) -> dict[str, Any]:
         "outcome": next((o for o in (ChatLog.Outcome.ERROR, *ISSUES) if o in outcomes), ChatLog.Outcome.ANSWERED),
         "started_at": logs[0].created_at,
         "last_at": logs[-1].created_at,
+        # Where the chat came from: the latest question that has a location.
+        **location(next((log for log in reversed(logs) if log.country or log.city), None)),
     }
 
 
@@ -108,11 +123,17 @@ class SummaryView(AdminAPIView):
         }
         today = timezone.localdate()
         # Every day of the period, oldest first, with 0 for quiet days so the chart keeps its scale.
+        countries = (
+            logs.exclude(country_code="")
+            .values("country_code", "country")
+            .annotate(questions=Count("id"))
+            .order_by("-questions", "country")[:TOP_COUNTRIES]
+        )
         per_day = [
             {"day": day, "questions": counts.get(day, 0)}
             for day in (today - timedelta(days=offset) for offset in range(days - 1, -1, -1))
         ]
-        return Response({"days": days, **totals, "per_day": per_day})
+        return Response({"days": days, **totals, "per_day": per_day, "countries": list(countries)})
 
 
 class ConversationListView(AdminAPIView):
@@ -125,6 +146,8 @@ class ConversationListView(AdminAPIView):
             logs = logs.filter(outcome__in=ISSUES)
         elif outcome in ChatLog.Outcome.values:
             logs = logs.filter(outcome=outcome)
+        if country := request.query_params.get("country", "").strip().upper()[:2]:
+            logs = logs.filter(country_code=country)
 
         # Conversations in order of their latest matching question, newest first.
         keys: list[str] = []
@@ -149,6 +172,10 @@ class ConversationListView(AdminAPIView):
             grouped.setdefault(key_of(log), []).append(log)
         results = [conversation(k, grouped[k]) for k in page_keys if k in grouped]
         return Response({"count": len(keys), "page": page, "page_size": PAGE_SIZE, "results": results})
+
+    def delete(self, request: Request) -> Response:
+        deleted, _ = ChatLog.objects.all().delete()
+        return Response({"deleted": deleted})
 
 
 class ConversationDetailView(AdminAPIView):

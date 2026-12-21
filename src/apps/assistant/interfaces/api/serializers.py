@@ -6,7 +6,7 @@ from django.conf import settings
 from rest_framework import serializers
 
 from apps.assistant.constants import INVALID_REQUEST
-from apps.assistant.services.visitor import PLACE, Visitor, valid_zone
+from apps.assistant.services.visitor import COUNTRY_CODE, PLACE, Visitor, valid_zone
 
 MAX_CONVERSATION_MESSAGES = 100
 
@@ -22,6 +22,7 @@ class VisitorSerializer(serializers.Serializer):
     time_zone = serializers.CharField(required=False, allow_blank=True, max_length=200, default="")
     city = serializers.CharField(required=False, allow_blank=True, max_length=200, default="")
     country = serializers.CharField(required=False, allow_blank=True, max_length=200, default="")
+    country_code = serializers.CharField(required=False, allow_blank=True, max_length=20, default="")
 
     def validate(self, attrs: dict[str, str]) -> Visitor:
         def place(value: str) -> str:
@@ -29,8 +30,12 @@ class VisitorSerializer(serializers.Serializer):
             return value if len(value) <= 60 and PLACE.match(value) else ""
 
         zone = attrs["time_zone"].strip()
+        code = attrs["country_code"].strip().upper()
         return Visitor(
-            time_zone=zone if valid_zone(zone) else "", city=place(attrs["city"]), country=place(attrs["country"])
+            time_zone=zone if valid_zone(zone) else "",
+            city=place(attrs["city"]),
+            country=place(attrs["country"]),
+            country_code=code if COUNTRY_CODE.match(code) and code not in ("XX", "T1") else "",
         )
 
 

@@ -33,9 +33,10 @@ class ChatLogAdminApiTests(TestCase):
             content_type="application/json",
         )
         self.auth: dict[str, Any] = {"HTTP_AUTHORIZATION": f"Token {res.json()['token']}"}
-        log("tab-a", "What does he do?", days_ago=0.2, input_tokens=1000, output_tokens=50, duration_ms=900)
-        log("tab-a", "Is he available?", days_ago=0.1, input_tokens=1100, output_tokens=40, duration_ms=1100)
-        log("tab-b", "Write my essay", outcome="declined", days_ago=1)
+        london = {"country_code": "GB", "country": "United Kingdom", "city": "London"}
+        log("tab-a", "What does he do?", days_ago=0.2, input_tokens=1000, output_tokens=50, duration_ms=900, **london)
+        log("tab-a", "Is he available?", days_ago=0.1, input_tokens=1100, output_tokens=40, duration_ms=1100, **london)
+        log("tab-b", "Write my essay", outcome="declined", days_ago=1, country_code="RW", country="Rwanda")
         self.single = log("", "Kafka experience?", outcome="error", days_ago=2)
         log("tab-old", "Old question", days_ago=60)
 
@@ -102,3 +103,29 @@ class ChatLogAdminApiTests(TestCase):
         # A single log key never deletes logs that belong to a session.
         self.assertEqual(self.client.delete(URL + f"conversations/log.{self.single.pk}/", **self.auth).status_code, 204)
         self.assertTrue(ChatLog.objects.filter(session_id="tab-b").exists())
+
+    def test_locations_on_conversations_exchanges_and_summary(self):
+        first, second, third = self.get("conversations/").json()["results"]
+        self.assertEqual((first["country_code"], first["country"], first["city"]), ("GB", "United Kingdom", "London"))
+        self.assertEqual((second["country"], second["city"]), ("Rwanda", ""))
+        self.assertEqual(third["country_code"], "")  # unknown location
+        exchange = self.get("conversations/tab-a/").json()["exchanges"][0]
+        self.assertEqual(exchange["city"], "London")
+        countries = self.get("summary/").json()["countries"]
+        self.assertEqual(
+            countries,
+            [
+                {"country_code": "GB", "country": "United Kingdom", "questions": 2},
+                {"country_code": "RW", "country": "Rwanda", "questions": 1},
+            ],
+        )
+
+    def test_filter_by_country(self):
+        keys = [c["key"] for c in self.get("conversations/", country="rw").json()["results"]]
+        self.assertEqual(keys, ["tab-b"])
+
+    def test_delete_all_logs(self):
+        self.assertEqual(self.client.delete(URL + "conversations/").status_code, 401)  # staff only
+        res = self.client.delete(URL + "conversations/", **self.auth)
+        self.assertEqual(res.json(), {"deleted": 5})
+        self.assertFalse(ChatLog.objects.exists())

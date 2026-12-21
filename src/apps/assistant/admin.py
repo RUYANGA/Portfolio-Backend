@@ -8,7 +8,7 @@ from .models import ChatLog
 class ChatLogAdmin(admin.ModelAdmin):
     """Read-only list of what visitors asked the assistant."""
 
-    list_display = ("created_at", "question_preview", "outcome", "output_tokens", "duration_ms")
+    list_display = ("created_at", "question_preview", "outcome", "country", "city", "output_tokens", "duration_ms")
     list_filter = ("outcome", "created_at")
     search_fields = ("question", "answer", "session_id")
     date_hierarchy = "created_at"

@@ -286,14 +286,16 @@ answer as Server-Sent Events. The site's chat widget calls it from the browser.
   sends recent history and the agent starts from it when it doesn't know the chat.
 - **Visitor location** (`services/visitor.py`): the widget sends the browser's time zone and the
   country and city the host (Vercel) derives from the connection. Dates, times and booking slots
-  are given in the visitor's local time. Validated strictly, used only for the answer, never stored.
+  are given in the visitor's local time. Validated strictly; the approximate city and country
+  (never an IP address) are saved with the chat log.
 - **Protection**: per-IP limit (`ASSISTANT_RATE_LIMIT`), question length cap
   (`ASSISTANT_MAX_MESSAGE_CHARS`), only the last `ASSISTANT_MAX_HISTORY` messages are sent,
   output cap (`ASSISTANT_MAX_TOKENS`), CORS from `CORS_ALLOWED_ORIGINS`. Every error reaches the
   visitor as a short, friendly message.
-- **Logs**: each question and answer is stored in `ChatLog` (never the IP or location). Read
-  them in the dashboard under *AI chats*: totals and questions per day, conversations grouped by
-  chat session, search, an "issues" filter (declined, cut off, errors) and delete. The dashboard
+- **Logs**: each question and answer is stored in `ChatLog` with the visitor's approximate city
+  and country (never the IP). Read them in the dashboard under *AI chats*: totals, questions per
+  day and top countries, conversations grouped by chat session with where they came from, search,
+  "issues" (declined, cut off, errors) and country filters, and delete one chat or all logs. The dashboard
   API is `/api/admin/assistant/` (`summary/`, `conversations/`, `conversations/<key>/`, staff
   token). With `DJANGO_ADMIN_ENABLED=true` they're also in Django admin, read-only.
 

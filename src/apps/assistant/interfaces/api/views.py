@@ -2,8 +2,9 @@
 POST /api/assistant/chat/: answers questions about the portfolio, streamed as Server-Sent Events.
 
 Request:  {"messages": [{"role": "user" | "assistant", "content": "..."}], "session_id": "...",
-           "visitor": {"time_zone": "Europe/London", "city": "London", "country": "United Kingdom"}}
-          (visitor is optional; it is used for the answer only and never stored)
+           "visitor": {"time_zone": "Europe/London", "city": "London", "country": "United Kingdom",
+                       "country_code": "GB"}}
+          (visitor is optional: the time zone shapes the answer; city and country are also logged)
 Response: text/event-stream, one JSON object per event:
     data: {"type": "delta", "text": "..."}       part of the answer
     data: {"type": "done"}                       the answer is complete
@@ -59,7 +60,7 @@ class ChatView(APIView):
             context=portfolio_context(request),
             messages=serializer.validated_data["messages"],
             session_id=serializer.validated_data["session_id"],
-            time_zone=visitor.time_zone,
+            visitor=visitor,
         )
         response = StreamingHttpResponse(stream, content_type="text/event-stream; charset=utf-8")
         response["Cache-Control"] = "no-cache, no-store"
