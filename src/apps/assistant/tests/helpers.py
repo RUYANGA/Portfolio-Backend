@@ -31,5 +31,7 @@ def read_events(response) -> list[dict]:
 
 
 def ask(client, question, history=(), session_id="tab-1", **extra):
+    """Post a question the way the site's chat widget does, including its Accept header."""
     messages = [*history, {"role": "user", "content": question}]
+    extra.setdefault("HTTP_ACCEPT", "text/event-stream")
     return client.post(URL, {"messages": messages, "session_id": session_id}, content_type="application/json", **extra)

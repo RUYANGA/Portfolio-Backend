@@ -24,6 +24,7 @@ from apps.assistant.services.chat import answer_events
 from apps.assistant.services.knowledge import portfolio_context
 from apps.assistant.services.prompts import system_prompt
 
+from .negotiation import StreamFriendlyNegotiation
 from .serializers import ChatRequestSerializer, first_error
 from .throttles import AssistantThrottle
 
@@ -32,6 +33,7 @@ class ChatView(APIView):
     authentication_classes: list = []  # public endpoint: no session, so no CSRF
     throttle_classes = [AssistantThrottle]
     throttle_scope = "assistant"
+    content_negotiation_class = StreamFriendlyNegotiation  # the client sends Accept: text/event-stream
 
     def throttled(self, request: Request, wait: float | None) -> NoReturn:
         minutes = max(1, round((wait or 60) / 60))
