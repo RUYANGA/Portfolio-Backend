@@ -34,6 +34,18 @@ warn_unreachable = true
 show_error_codes = true
 pretty = true
 
+# New code is fully typed: every function in these apps must have annotations.
+[[tool.mypy.overrides]]
+module = ["apps.assistant", "apps.assistant.*"]
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+warn_return_any = true
+
+[[tool.mypy.overrides]]
+module = ["apps.assistant.tests.*", "apps.assistant.migrations.*"]
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+
 [tool.django-stubs]
 django_settings_module = "config.settings.test"
 

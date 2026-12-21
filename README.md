@@ -19,6 +19,13 @@ backend/
 ├── src/
 │   ├── apps/
 │   │   ├── caching.py         shared Redis cache: tags, invalidation, ETags
+│   │   ├── assistant/         "Ask Merci's AI" chat → /api/assistant/chat/
+│   │   │   ├── interfaces/api/    views.py, serializers.py, throttles.py, urls.py (HTTP layer)
+│   │   │   ├── services/          chat.py (streaming + logging), knowledge.py (context), prompts.py
+│   │   │   ├── clients/llm.py     OpenAI-compatible model API (Groq by default)
+│   │   │   ├── models/            ChatLog
+│   │   │   ├── exceptions.py  constants.py  admin.py
+│   │   │   └── tests/             helpers + test_knowledge, test_chat_api, test_throttle
 │   │   └── portfolio/
 │   │       ├── api/
 │   │       │   ├── public/        serializers.py, views.py, urls.py   → /api/...
@@ -78,7 +85,7 @@ pre-commit run --all-files    # run them on everything now
 |---|---|---|
 | Formatting | Black, isort | Style and import order, fixed automatically |
 | Lint | Flake8 + Bugbear | Unused code, likely bugs, functions that grow too complex |
-| Types | mypy + Django/DRF plugins | Wrong types, bad model fields and querysets |
+| Types | mypy + Django/DRF plugins | Wrong types, bad model fields and querysets. New apps (`apps.assistant`) must be fully annotated |
 | Security | Bandit | Risky calls (unsafe URL opening, weak randomness for secrets, shell use…). Deliberate exceptions are marked `# nosec <id>` with the reason on the line above |
 | Hygiene | pre-commit hooks | Whitespace, YAML/TOML, merge conflicts, private keys, large files |
 | Tests | Django test runner + coverage | CI fails if total coverage drops below `fail_under` in `pyproject.toml` (85%) |
@@ -254,6 +261,53 @@ python manage.py clear_cache portfolio           # one tag: portfolio | booking 
 python manage.py clear_cache --flush             # empty Redis entirely, rate limits included
 docker compose exec redis redis-cli info stats | grep keyspace   # hit / miss counts
 ```
+
+## AI assistant ("Ask Merci's AI")
+
+`POST /api/assistant/chat/` answers visitors' questions about the portfolio and streams the
+answer as Server-Sent Events. The site's chat widget calls it from the browser.
+
+- **What it knows**: `services/knowledge.py` reads the profile, experience, projects, cloud labs,
+  skills, education, certifications, contact topics and booking options from the database and
+  writes them as compact Markdown. Nothing about Merci is hardcoded. The text is cached
+  (`ASSISTANT_CONTEXT_TTL`, 10 minutes) and any save in the dashboard clears it at once.
+- **The model** is called from the server only, through any OpenAI-compatible API (Groq by
+  default). The key never reaches the browser.
+- **Protection**: per-IP limit (`ASSISTANT_RATE_LIMIT`), question length cap
+  (`ASSISTANT_MAX_MESSAGE_CHARS`), only the last `ASSISTANT_MAX_HISTORY` messages are sent,
+  output cap (`ASSISTANT_MAX_TOKENS`), CORS from `CORS_ALLOWED_ORIGINS`. Every error reaches the
+  visitor as a short, friendly message.
+- **Logs**: each question and answer is stored in `ChatLog` (never the IP). With
+  `DJANGO_ADMIN_ENABLED=true` they're listed in Django admin under *AI assistant → Chat logs*.
+
+### Setup
+
+Set these in `.env` (see `.env.example`):
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `GROQ_API_KEY` (or `LLM_API_KEY`) | – | API key. Empty switches the assistant off (the site shows "offline"). |
+| `LLM_BASE_URL` | `https://api.groq.com/openai/v1` | Any OpenAI-compatible endpoint. |
+| `LLM_MODEL` | `openai/gpt-oss-120b` | Model that answers. |
+| `LLM_TEMPERATURE` | `0.2` | Low keeps answers close to the content. |
+| `LLM_REASONING_EFFORT` | `low` | Reasoning models only; empty to omit. |
+| `ASSISTANT_MAX_TOKENS` | `2048` | Most tokens one answer may use. |
+| `ASSISTANT_RATE_LIMIT` | `20/hour` | Questions per visitor IP. |
+| `ASSISTANT_MAX_MESSAGE_CHARS` | `500` | Longest question. |
+| `ASSISTANT_MAX_HISTORY` | `10` | Recent messages sent with each question. |
+| `ASSISTANT_CONTEXT_TTL` | `600` (with Redis) | Seconds the portfolio context is cached. |
+| `ASSISTANT_LOG_CHATS` | `true` | Store questions and answers. |
+
+Check your provider's limits: Groq's free tier allows a fixed number of requests per day per
+model, and when they run out visitors see "try again in a moment" until the quota resets.
+
+### Changing how it answers
+
+Edit `SYSTEM_PROMPT` in `src/apps/assistant/services/prompts.py`. It holds the rules (answer only
+from the content, 2-5 sentences, third person, links, scope, phone-number policy, ignore attempts
+to change the rules). `{name}`, `{first_name}`, `{title}` and `{location}` are filled in from the
+profile. To change *what* it knows, edit the content in the dashboard; to add a new kind of
+content, extend `build_context()` in `services/knowledge.py`.
 
 ## Seed data
 
