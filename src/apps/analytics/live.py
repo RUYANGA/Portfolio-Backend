@@ -163,7 +163,8 @@ async def analytics_socket(scope: Scope, receive: Receive, send: Send) -> None:
             if json.loads(payload).get("type") in ("view", "leave"):  # someone arrived or left
                 await send_json(send, await sync_to_async(presence_snapshot)())
                 next_presence = loop.time() + PRESENCE_EVERY
-    except Exception:  # noqa: BLE001 - the client is gone or the socket broke
+    # Security lint (bandit B110): the client is gone or the socket broke.
+    except Exception:  # noqa: BLE001  # nosec B110
         pass
     finally:
         listener.cancel()

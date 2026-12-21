@@ -86,10 +86,13 @@ def explain(exc: Exception) -> str:
 
 
 def _fetch(url: str) -> bytes:
-    request = urllib.request.Request(
-        url.replace("webcal://", "https://", 1), headers={"User-Agent": "portfolio-booking/1.0"}
-    )
-    with urllib.request.urlopen(request, timeout=10) as response:  # noqa: S310 - URL comes from settings
+    url = url.replace("webcal://", "https://", 1)
+    # Only web links: a file:// or other scheme in the settings must never read local files.
+    if not url.lower().startswith(("https://", "http://")):
+        raise ValueError(f"unknown url type: {url.split(':', 1)[0]}")
+    request = urllib.request.Request(url, headers={"User-Agent": "portfolio-booking/1.0"})
+    # Security lint (bandit B310): scheme checked above.
+    with urllib.request.urlopen(request, timeout=10) as response:  # nosec B310
         data = response.read(MAX_FEED_BYTES + 1)
     if len(data) > MAX_FEED_BYTES:
         raise ValueError("Calendar feed is too large")

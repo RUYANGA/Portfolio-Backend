@@ -13,3 +13,8 @@
 __pycache__/
 *.pyc
 .mypy_cache/
+
+# Test coverage data
+.coverage
+.coverage.*
+htmlcov/

@@ -41,3 +41,20 @@ django_settings_module = "config.settings.test"
 [[tool.mypy.overrides]]
 module = ["dj_database_url.*", "corsheaders.*", "whitenoise.*", "icalendar.*", "recurring_ical_events.*", "reportlab.*", "django_redis.*"]
 ignore_missing_imports = true
+
+[tool.coverage.run]
+source = ["src"]
+branch = true
+omit = ["*/migrations/*", "*/tests/*", "*/tests.py", "*/test_*.py", "src/config/settings/*", "src/config/asgi.py", "src/config/wsgi.py"]
+
+[tool.coverage.report]
+# Minimum total coverage; CI fails below it. Raise it as coverage grows.
+fail_under = 85
+skip_covered = true
+show_missing = true
+exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError"]
+
+[tool.bandit]
+# Security lint. Tests and migrations are excluded; deliberate exceptions are marked `# nosec <id>`
+# in the code with the reason on the line above.
+exclude_dirs = ["*/tests/*", "*/tests.py", "*/test_*.py", "*/migrations/*", "src/config/settings/test.py"]

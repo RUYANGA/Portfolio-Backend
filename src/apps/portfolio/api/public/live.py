@@ -45,7 +45,8 @@ class RandomPickView(APIView):
         headers = {"X-Cache": "HIT" if hit else "MISS", "Cache-Control": "no-store"}
         if not items:
             return Response({"detail": f"No {self.what} yet."}, status=404, headers=headers)
-        return Response(random.choice(items), headers=headers)
+        # Security lint (bandit B311): display variety, not security.
+        return Response(random.choice(items), headers=headers)  # nosec B311
 
 
 class RandomProjectView(RandomPickView):

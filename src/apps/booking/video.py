@@ -25,18 +25,27 @@ class VideoMeeting:
     provider: str
 
 
+def _require_https(url: str) -> None:
+    if not url.startswith("https://"):
+        raise ValueError("Video provider URLs must use https")
+
+
 def _post_json(url: str, payload: dict, headers: dict[str, str], timeout: int = 12) -> dict:
+    _require_https(url)
     body = json.dumps(payload).encode("utf-8")
     req = request.Request(url, data=body, headers={"Content-Type": "application/json", **headers}, method="POST")
-    with request.urlopen(req, timeout=timeout) as res:  # noqa: S310 - configured provider URLs only
+    # Security lint (bandit B310): https only, checked above.
+    with request.urlopen(req, timeout=timeout) as res:  # nosec B310
         raw = res.read().decode("utf-8")
     return json.loads(raw) if raw else {}
 
 
 def _post_form(url: str, payload: dict[str, str], timeout: int = 12) -> dict:
+    _require_https(url)
     body = parse.urlencode(payload).encode("utf-8")
     req = request.Request(url, data=body, headers={"Content-Type": "application/x-www-form-urlencoded"}, method="POST")
-    with request.urlopen(req, timeout=timeout) as res:  # noqa: S310 - configured provider URLs only
+    # Security lint (bandit B310): https only, checked above.
+    with request.urlopen(req, timeout=timeout) as res:  # nosec B310
         raw = res.read().decode("utf-8")
     return json.loads(raw) if raw else {}
 
