@@ -291,8 +291,11 @@ answer as Server-Sent Events. The site's chat widget calls it from the browser.
   (`ASSISTANT_MAX_MESSAGE_CHARS`), only the last `ASSISTANT_MAX_HISTORY` messages are sent,
   output cap (`ASSISTANT_MAX_TOKENS`), CORS from `CORS_ALLOWED_ORIGINS`. Every error reaches the
   visitor as a short, friendly message.
-- **Logs**: each question and answer is stored in `ChatLog` (never the IP). With
-  `DJANGO_ADMIN_ENABLED=true` they're listed in Django admin under *AI assistant → Chat logs*.
+- **Logs**: each question and answer is stored in `ChatLog` (never the IP or location). Read
+  them in the dashboard under *AI chats*: totals and questions per day, conversations grouped by
+  chat session, search, an "issues" filter (declined, cut off, errors) and delete. The dashboard
+  API is `/api/admin/assistant/` (`summary/`, `conversations/`, `conversations/<key>/`, staff
+  token). With `DJANGO_ADMIN_ENABLED=true` they're also in Django admin, read-only.
 
 ### Setup
 
