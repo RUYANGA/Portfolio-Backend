@@ -15,7 +15,9 @@ URL = "/api/admin/assistant/"
 
 
 def log(session: str, question: str, outcome: str = "answered", days_ago: float = 0, **extra) -> ChatLog:
-    entry = ChatLog.objects.create(session_id=session, question=question, answer=f"About {question}", outcome=outcome, **extra)
+    entry = ChatLog.objects.create(
+        session_id=session, question=question, answer=f"About {question}", outcome=outcome, **extra
+    )
     ChatLog.objects.filter(pk=entry.pk).update(created_at=timezone.now() - timedelta(days=days_ago))
     entry.refresh_from_db()
     return entry
@@ -53,6 +55,7 @@ class ChatLogAdminApiTests(TestCase):
         )
         self.assertEqual((data["input_tokens"], data["output_tokens"], data["avg_duration_ms"]), (2100, 90, 1000))
         self.assertEqual(sum(d["questions"] for d in data["per_day"]), 4)
+        self.assertEqual(len(data["per_day"]), 30)  # every day, quiet ones as 0
         self.assertEqual(self.get("summary/", days=365).json()["questions"], 5)
 
     def test_conversations_newest_first_with_a_summary_each(self):
@@ -60,7 +63,10 @@ class ChatLogAdminApiTests(TestCase):
         self.assertEqual(data["count"], 3)
         first = data["results"][0]
         self.assertEqual([c["key"] for c in data["results"]], ["tab-a", "tab-b", f"log.{self.single.pk}"])
-        self.assertEqual((first["questions"], first["first_question"], first["last_question"]), (2, "What does he do?", "Is he available?"))
+        self.assertEqual(
+            (first["questions"], first["first_question"], first["last_question"]),
+            (2, "What does he do?", "Is he available?"),
+        )
         self.assertEqual([c["outcome"] for c in data["results"]], ["answered", "declined", "error"])
 
     def test_search_and_outcome_filters(self):

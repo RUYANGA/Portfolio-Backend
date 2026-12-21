@@ -100,13 +100,19 @@ class SummaryView(AdminAPIView):
         totals["avg_duration_ms"] = round(totals["avg_duration_ms"] or 0)
         totals["input_tokens"] = totals["input_tokens"] or 0
         totals["output_tokens"] = totals["output_tokens"] or 0
-        per_day = (
-            logs.annotate(day=TruncDate("created_at", tzinfo=timezone.get_current_timezone()))
+        counts = {
+            row["day"]: row["questions"]
+            for row in logs.annotate(day=TruncDate("created_at", tzinfo=timezone.get_current_timezone()))
             .values("day")
             .annotate(questions=Count("id"))
-            .order_by("day")
-        )
-        return Response({"days": days, **totals, "per_day": [{"day": d["day"], "questions": d["questions"]} for d in per_day]})
+        }
+        today = timezone.localdate()
+        # Every day of the period, oldest first, with 0 for quiet days so the chart keeps its scale.
+        per_day = [
+            {"day": day, "questions": counts.get(day, 0)}
+            for day in (today - timedelta(days=offset) for offset in range(days - 1, -1, -1))
+        ]
+        return Response({"days": days, **totals, "per_day": per_day})
 
 
 class ConversationListView(AdminAPIView):
