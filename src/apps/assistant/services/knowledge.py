@@ -46,6 +46,12 @@ def first_name(profile: Profile | None) -> str:
     return profile.name.split()[0] if profile and profile.name else "the site owner"
 
 
+def highlighted_projects(limit: int = 3) -> list[str]:
+    """Names of a few projects to suggest, featured ones first, in the site's order."""
+    projects = Project.objects.order_by("-featured", "order", "id").values_list("title", flat=True)
+    return list(projects[:limit])
+
+
 def _line(label: str, value: Any) -> str | None:
     return f"- {label}: {value}" if value not in (None, "", []) else None
 
