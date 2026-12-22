@@ -129,3 +129,14 @@ class ChatLogAdminApiTests(TestCase):
         res = self.client.delete(URL + "conversations/", **self.auth)
         self.assertEqual(res.json(), {"deleted": 5})
         self.assertFalse(ChatLog.objects.exists())
+
+    def test_top_countries_include_logs_without_a_code_and_stop_at_five(self):
+        log("tab-c", "Hello", country="Kenya")  # older widget: name only
+        for code, name in [("FR", "France"), ("DE", "Germany"), ("US", "United States"), ("JP", "Japan")]:
+            log(f"tab-{code}", "Hi", country_code=code, country=name)
+        countries = self.get("summary/").json()["countries"]
+        self.assertEqual(len(countries), 5)
+        self.assertEqual(countries[0]["country_code"], "GB")
+        names = [c["country"] for c in self.get("summary/").json()["countries"]]
+        self.assertNotIn("", names)
+        self.assertEqual([c["key"] for c in self.get("conversations/", country="kenya").json()["results"]], ["tab-c"])
