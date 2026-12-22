@@ -1,6 +1,7 @@
 """
 The call to the language model: a LangGraph agent (see apps.assistant.agent) over any
-OpenAI-compatible API (Groq by default), through LangChain's ChatOpenAI.
+OpenAI-compatible API (Groq by default), through LangChain's ChatOpenAI with key rotation and
+fallback models (failover.py), so one rate-limited key or provider doesn't stop the answers.
 
 Runs on the server only: the API key is read from settings and never reaches the browser. Async,
 so the answer streams to the visitor under ASGI instead of being buffered.
@@ -18,11 +19,11 @@ from django.conf import settings
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage, HumanMessage
 from langchain_core.runnables import RunnableConfig
-from langchain_openai import ChatOpenAI
 from langgraph.errors import GraphRecursionError
 
 from apps.assistant.agent.graph import AGENT, build_graph
 from apps.assistant.agent.memory import memory
+from apps.assistant.clients.failover import FailoverChatModel, deployments
 from apps.assistant.exceptions import AssistantUnavailable
 
 logger = logging.getLogger(__name__)
@@ -40,25 +41,12 @@ class ReplyInfo:
 
 
 def is_configured() -> bool:
-    return bool(settings.LLM_API_KEY and settings.LLM_MODEL)
+    return bool(settings.LLM_API_KEYS and settings.LLM_MODEL)
 
 
 def chat_model() -> BaseChatModel:
-    options: dict[str, Any] = {}
-    if settings.LLM_REASONING_EFFORT:  # reasoning models such as gpt-oss: think briefly for short Q&A
-        options["reasoning_effort"] = settings.LLM_REASONING_EFFORT
-    return ChatOpenAI(
-        model=settings.LLM_MODEL,
-        api_key=settings.LLM_API_KEY,
-        base_url=settings.LLM_BASE_URL or None,
-        temperature=settings.LLM_TEMPERATURE,
-        max_completion_tokens=settings.ASSISTANT_MAX_TOKENS,
-        timeout=settings.ASSISTANT_TIMEOUT,
-        max_retries=1,
-        streaming=True,
-        stream_usage=True,
-        **options,
-    )
+    """Every configured key and model, tried in turn (see failover.py)."""
+    return FailoverChatModel(chain=deployments(), streaming=True)
 
 
 def as_messages(messages: list[dict[str, str]]) -> list[BaseMessage]:
@@ -112,7 +100,7 @@ async def stream_reply(
         logger.warning("Assistant: the agent used more than %s steps", settings.ASSISTANT_MAX_ITERATIONS)
         raise AssistantUnavailable from exc
     except openai.RateLimitError as exc:
-        logger.warning("Assistant: the model provider's rate limit was reached: %s", exc.message)
+        logger.warning("Assistant: every key and model is rate limited: %s", exc.message)
         raise AssistantUnavailable from exc
     except openai.APIStatusError as exc:
         logger.error("Assistant: model API error %s: %s", exc.status_code, exc.message)
