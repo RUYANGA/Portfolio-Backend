@@ -87,7 +87,7 @@ class ChatEndpointTests(SeedTestCase):
     def test_declined_and_cut_off_answers_are_explained(self):
         with mock.patch.object(llm, "stream_reply", fake_model(finish_reason="content_filter")):
             events = read_events(ask(self.client, "Something off-limits"))
-        self.assertIn("Merci's experience", events[0]["text"])
+        self.assertIn("I can only answer questions about Merci", events[0]["text"])
         with mock.patch.object(llm, "stream_reply", fake_model("Long answer", finish_reason="length")):
             events = read_events(ask(self.client, "Tell me everything"))
         self.assertIn("follow-up", events[-2]["text"])
