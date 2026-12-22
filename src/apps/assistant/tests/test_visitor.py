@@ -58,7 +58,7 @@ class VisitorPromptTests(TestCase):
         self.assertIn("location and time zone are unknown", system_prompt())
 
 
-@override_settings(LLM_API_KEY="test-key", LLM_MODEL="test-model")
+@override_settings(LLM_API_KEYS=["test-key"], LLM_MODEL="test-model")
 class VisitorRequestTests(TestCase):
     def setUp(self):
         cache.clear()

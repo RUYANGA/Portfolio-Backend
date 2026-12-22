@@ -28,7 +28,7 @@ backend/
 │   │   │   ├── interfaces/api/    views.py, admin_views.py, serializers.py, throttles.py, urls.py
 │   │   │   ├── services/          chat.py (streaming + logging), knowledge.py, prompts.py, visitor.py, live.py
 │   │   │   ├── agent/             LangGraph agent: graph.py, tools.py, memory.py
-│   │   │   ├── clients/llm.py     runs the agent on an OpenAI-compatible API (Groq by default)
+│   │   │   ├── clients/           llm.py (runs the agent), router.py (LiteLLM: key rotation + fallbacks)
 │   │   │   ├── models/            ChatLog
 │   │   │   ├── exceptions/        AssistantError, AssistantUnavailable
 │   │   │   └── tests/
@@ -294,10 +294,18 @@ answer as Server-Sent Events. The site's chat widget calls it from the browser.
   skills, education, certifications, contact topics and booking options from the database and
   writes them as compact Markdown. Nothing about Merci is hardcoded. The text is cached
   (`ASSISTANT_CONTEXT_TTL`, 10 minutes) and any save in the dashboard clears it at once.
-- **The agent** is a LangGraph graph (`agent/graph.py`): a model node (LangChain `ChatOpenAI`
-  on any OpenAI-compatible API, Groq by default) that may call tools, and a tool node, looping
+- **The agent** is a LangGraph graph (`agent/graph.py`): a model node (LangChain
+  `ChatLiteLLMRouter` on any OpenAI-compatible API, Groq by default) that may call tools, and a tool node, looping
   at most `AGENT_MAX_ITERATIONS` model calls per answer. It runs on the server only; the key
   never reaches the browser. Tokens stream to the visitor as they are generated.
+- **Failover** (`clients/router.py`): calls go through a LiteLLM router, so one failing key or
+  provider doesn't take the assistant down. The primary model gets one deployment per key
+  (`LLM_API_KEY` + `LLM_API_KEYS`) and requests are spread across them. A key that is rate limited
+  or failing rests for `LLM_ROUTER_COOLDOWN` seconds while the others answer. When every primary key
+  has failed, `LLM_FALLBACK_1_MODEL` … `LLM_FALLBACK_5_MODEL` are tried in order (another model,
+  or another OpenAI-compatible provider with its own keys). A 429 switches straight away; timeouts
+  and 5xx are retried `LLM_ROUTER_RETRIES` times first. Only when everything is down does the
+  visitor see "try again in a moment". The router state is per server process.
 - **Tools** (`agent/tools.py`, read-only): `current_time` (the time in any IANA time zone) and
   `booking_availability` (the next free call slots from the real booking calendar, in the
   visitor's time zone).
@@ -333,6 +341,13 @@ Set these in `.env` (see `.env.example`):
 | `GROQ_API_KEY` (or `LLM_API_KEY`) | – | API key. Empty switches the assistant off (the site shows "offline"). |
 | `LLM_BASE_URL` | `https://api.groq.com/openai/v1` | Any OpenAI-compatible endpoint. |
 | `LLM_MODEL` | `openai/gpt-oss-120b` | Model that answers. |
+| `LLM_API_KEYS` | – | More keys for the same model, comma-separated; requests rotate across all keys. |
+| `LLM_FALLBACK_<n>_MODEL` | – | Fallback models (n = 1…5), tried in order when every primary key fails. |
+| `LLM_FALLBACK_<n>_BASE_URL` | primary's | Endpoint of that fallback (another provider). |
+| `LLM_FALLBACK_<n>_API_KEYS` | primary's | Keys for that fallback, comma-separated. |
+| `LLM_ROUTER_COOLDOWN` | `60` | Seconds a rate-limited or failing key rests. |
+| `LLM_ROUTER_ALLOWED_FAILS` | `1` | Failures per minute before a key rests. |
+| `LLM_ROUTER_RETRIES` | `1` | Retries for timeouts and 5xx before moving on (429s move on at once). |
 | `LLM_TEMPERATURE` | `0.2` | Low keeps answers close to the content. |
 | `LLM_REASONING_EFFORT` | `low` | Reasoning models only; empty to omit. |
 | `ASSISTANT_MAX_TOKENS` | `2048` | Most tokens one answer may use. |
@@ -345,9 +360,10 @@ Set these in `.env` (see `.env.example`):
 | `ASSISTANT_MEMORY_TTL` | `3600` | Seconds an idle chat is remembered. |
 | `ASSISTANT_MEMORY_MAX_THREADS` | `500` | Most chats remembered per server process. |
 
-Check your provider's limits: Groq's free tier allows a fixed number of requests per day per
-model, and when they run out visitors see "try again in a moment" until the quota resets. A
-question that uses a tool takes two model requests.
+Check your provider's limits: Groq's free tier limits requests per day and tokens per minute per
+model, and a question that uses a tool takes two model requests. Add keys (`LLM_API_KEYS`) and
+fallbacks (`LLM_FALLBACK_1_MODEL`, for example `openai/gpt-oss-20b`, which has its own limits) so
+a busy minute or an exhausted quota moves to the next key or model instead of failing.
 
 ### Changing how it answers
 
