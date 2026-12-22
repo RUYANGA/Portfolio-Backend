@@ -250,8 +250,9 @@ LLM_API_KEYS = list(dict.fromkeys(k.strip() for k in [LLM_API_KEY, *env("LLM_API
 def _fallbacks() -> list[dict]:
     """
     LLM_FALLBACK_1_MODEL … LLM_FALLBACK_5_MODEL, tried in order once every primary key has failed.
-    Each may set its own _BASE_URL and _API_KEYS (comma-separated); left empty they reuse the
-    primary ones (on Groq a different model has its own rate limits, even with the same key).
+    Each may set its own _BASE_URL and _API_KEYS (comma-separated). Left empty, the base URL is the
+    primary one, and so are the keys, but only on that same provider (on Groq a different model
+    has its own rate limits, even with the same key); a fallback elsewhere needs its own keys.
     """
     found = []
     for n in range(1, 6):
@@ -259,13 +260,11 @@ def _fallbacks() -> list[dict]:
         if not model:
             continue
         keys = [k.strip() for k in env(f"LLM_FALLBACK_{n}_API_KEYS", "").split(",") if k.strip()]
-        found.append(
-            {
-                "model": model,
-                "base_url": env(f"LLM_FALLBACK_{n}_BASE_URL", "").strip() or LLM_BASE_URL,
-                "api_keys": keys or LLM_API_KEYS,
-            }
-        )
+        base_url = env(f"LLM_FALLBACK_{n}_BASE_URL", "").strip() or LLM_BASE_URL
+        if not keys and base_url.rstrip("/") == LLM_BASE_URL.rstrip("/"):
+            keys = LLM_API_KEYS  # same provider: its keys work for this model too
+        # Never send the primary provider's keys to another one: without keys it is left out.
+        found.append({"model": model, "base_url": base_url, "api_keys": keys})
     return found
 
 
