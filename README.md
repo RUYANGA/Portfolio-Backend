@@ -298,6 +298,9 @@ answer as Server-Sent Events. The site's chat widget calls it from the browser.
   "issues" (declined, cut off, errors) and country filters, and delete one chat or all logs. The dashboard
   API is `/api/admin/assistant/` (`summary/`, `conversations/`, `conversations/<key>/`, staff
   token). With `DJANGO_ADMIN_ENABLED=true` they're also in Django admin, read-only.
+- **Real time**: every saved exchange is announced as a `chat` event on the live analytics
+  WebSocket (`/ws/analytics/`, PostgreSQL NOTIFY), with only its conversation key, outcome and
+  place; an open *AI chats* page then reloads what changed through the admin API.
 
 ### Setup
 

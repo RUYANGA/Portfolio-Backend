@@ -27,6 +27,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from apps.assistant.models import ChatLog
+from apps.assistant.services.live import conversation_key as key_of
 from apps.portfolio.api.admin.auth import AdminAPIView
 
 PAGE_SIZE = 25
@@ -43,10 +44,6 @@ def days_param(request: Request) -> int:
 
 def since(days: int) -> Any:
     return timezone.now() - timedelta(days=days)
-
-
-def key_of(log: ChatLog) -> str:
-    return log.session_id or f"log.{log.pk}"
 
 
 def logs_for(key: str) -> QuerySet[ChatLog]:
