@@ -139,7 +139,7 @@ def _projects() -> str:
             _line("Source code", project.repo_url),
         ]
         blocks.append("\n".join(line for line in lines if line))
-    return "## Projects\n" + "\n\n".join(blocks) if blocks else ""
+    return "## Projects (production systems built for real users)\n" + "\n\n".join(blocks) if blocks else ""
 
 
 def _labs() -> str:
@@ -154,11 +154,19 @@ def _labs() -> str:
             _line("Source code", lab.repo_url),
         ]
         blocks.append("\n".join(line for line in lines if line))
-    return "## Cloud labs (hands-on infrastructure projects)\n" + "\n\n".join(blocks) if blocks else ""
+    return (
+        "## Cloud labs (AWS infrastructure built as code; portfolio and learning projects, not client systems)\n"
+        + "\n\n".join(blocks)
+        if blocks
+        else ""
+    )
 
 
 def _skills() -> str:
-    return _section("Skills", (_line(g.name, _join(g.skill_list)) for g in SkillGroup.objects.all()))
+    return _section(
+        "Skills (as listed by the portfolio owner)",
+        (_line(g.name, _join(g.skill_list)) for g in SkillGroup.objects.all()),
+    )
 
 
 def _education() -> str:

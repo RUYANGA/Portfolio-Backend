@@ -4,7 +4,7 @@
 OFFLINE = "The assistant is offline right now. Use the contact form or book a call, and Merci will answer you directly."
 UNAVAILABLE = "Sorry, I couldn't answer that just now. Please try again in a moment, or use the contact form."
 DECLINED = (
-    "Sorry, I can only answer questions about Merci Ruyanga, his engineering capabilities, projects, experience, "
+    "Sorry, I can only answer questions about Merci Ruyanga's engineering capabilities, projects, experience, "
     "education, certifications and contact details."
 )
 TRUNCATED_NOTE = "\n\n…That's the short version. Ask a follow-up question for more."
