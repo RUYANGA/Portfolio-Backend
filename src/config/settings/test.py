@@ -19,4 +19,7 @@ API_CACHE_TTL = 300
 BOOKING_SLOTS_CACHE_TTL = 30
 ASSISTANT_CONTEXT_TTL = 600
 LLM_API_KEY = ""  # tests mock the model; never call the real API
+LLM_API_KEYS = []
+LLM_FALLBACKS = []
 LOGGING = {"version": 1, "disable_existing_loggers": False, "root": {"level": "CRITICAL"}}
+LLM_MAX_WAIT = 0.0  # tests never sleep unless they ask to
