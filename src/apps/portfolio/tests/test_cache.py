@@ -14,7 +14,7 @@ from django.test import override_settings
 from django.utils import timezone
 
 from apps import caching
-from apps.analytics import report
+from apps.analytics.services import report
 from apps.booking.models import WEEKDAYS, Booking, BookingSettings, MeetingType
 from apps.portfolio.models import ContactSubject, Profile, Project, SkillGroup
 
@@ -157,7 +157,10 @@ class LivePanelCacheTests(CacheTestCase):
     def test_stats_counts_are_cached_but_the_time_is_live(self):
         first = self.get("/api/stats/").json()
         later = timezone.now() + timedelta(hours=1)
-        with self.assertNumQueries(0), mock.patch("apps.portfolio.api.public.live.timezone.now", return_value=later):
+        with (
+            self.assertNumQueries(0),
+            mock.patch("apps.portfolio.interfaces.api.public.live.timezone.now", return_value=later),
+        ):
             second = self.get("/api/stats/")
         self.assertEqual(second.headers["X-Cache"], "HIT")
         self.assertNotEqual(second.json()["served_at"], first["served_at"])

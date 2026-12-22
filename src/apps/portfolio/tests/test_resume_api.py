@@ -8,7 +8,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 
 from apps.portfolio.models import Profile, Resume, ResumeVersion
-from apps.portfolio.resume_content import first_draft
+from apps.portfolio.services.resume_content import first_draft
 
 
 class ResumeApiTests(TestCase):

@@ -5,7 +5,7 @@ from typing import Any
 
 from django.test import SimpleTestCase
 
-from apps.portfolio.resume_pdf import render
+from apps.portfolio.services.resume_pdf import render
 
 CONTENT: dict[str, Any] = {
     "basics": {

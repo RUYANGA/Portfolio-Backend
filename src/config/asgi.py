@@ -11,7 +11,7 @@ from django.core.asgi import get_asgi_application
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.production")
 django_application = get_asgi_application()
 
-from apps.analytics.live import analytics_socket  # noqa: E402  (needs Django set up first)
+from apps.analytics.interfaces.realtime.socket import analytics_socket  # noqa: E402  (needs Django set up first)
 
 
 async def application(scope, receive, send):

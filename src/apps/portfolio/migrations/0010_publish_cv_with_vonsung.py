@@ -38,8 +38,8 @@ def with_vonsung(content):
 
 
 def forwards(apps, schema_editor):
-    from apps.portfolio.resume_content import clean_content
-    from apps.portfolio.resume_pdf import render
+    from apps.portfolio.services.resume_content import clean_content
+    from apps.portfolio.services.resume_pdf import render
 
     Profile = apps.get_model("portfolio", "Profile")
     ResumeVersion = apps.get_model("portfolio", "ResumeVersion")

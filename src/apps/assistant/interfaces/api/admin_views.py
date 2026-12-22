@@ -28,7 +28,7 @@ from rest_framework.response import Response
 
 from apps.assistant.models import ChatLog
 from apps.assistant.services.live import conversation_key as key_of
-from apps.portfolio.api.admin.auth import AdminAPIView
+from apps.portfolio.interfaces.api.admin.auth import AdminAPIView
 
 PAGE_SIZE = 25
 TOP_COUNTRIES = 5

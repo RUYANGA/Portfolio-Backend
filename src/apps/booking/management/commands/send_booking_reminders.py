@@ -19,8 +19,8 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils import timezone
 
-from apps.booking.invites import reminder_emails
 from apps.booking.models import Booking, BookingSettings
+from apps.booking.services.invites import reminder_emails
 
 log = logging.getLogger("apps.booking.reminders")
 
