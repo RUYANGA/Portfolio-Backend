@@ -18,9 +18,8 @@ from django.template.loader import render_to_string
 from django.utils import timezone
 from icalendar import Alarm, Calendar, Event, vCalAddress, vText
 
+from apps.booking.models import Booking, BookingSettings
 from apps.portfolio.models import Profile
-
-from .models import Booking, BookingSettings
 
 
 def site_url() -> str:

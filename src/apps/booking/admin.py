@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Booking, BookingSettings, MeetingType
+from apps.booking.models import Booking, BookingSettings, MeetingType
 
 
 @admin.register(BookingSettings)

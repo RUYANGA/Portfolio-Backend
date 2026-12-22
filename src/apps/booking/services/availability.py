@@ -24,7 +24,8 @@ from django.core.cache import cache
 from django.utils import timezone
 from icalendar import Calendar
 
-from .models import WEEKDAYS, Booking, BookingSettings, MeetingType, parse_hhmm
+from apps.booking.exceptions import CalendarFeedError, CalendarUnavailable
+from apps.booking.models import WEEKDAYS, Booking, BookingSettings, MeetingType, parse_hhmm
 
 logger = logging.getLogger(__name__)
 
@@ -34,10 +35,6 @@ Interval = tuple[datetime, datetime]
 STALE_SECONDS = 6 * 3600  # if a calendar is down, trust the last copy this long
 MAX_FEED_BYTES = 15 * 1024 * 1024
 MAX_RANGE_DAYS = 62
-
-
-class CalendarUnavailable(Exception):
-    """A busy-time calendar could not be read and there is no recent copy."""
 
 
 @dataclass
@@ -89,13 +86,13 @@ def _fetch(url: str) -> bytes:
     url = url.replace("webcal://", "https://", 1)
     # Only web links: a file:// or other scheme in the settings must never read local files.
     if not url.lower().startswith(("https://", "http://")):
-        raise ValueError(f"unknown url type: {url.split(':', 1)[0]}")
+        raise CalendarFeedError(f"unknown url type: {url.split(':', 1)[0]}")
     request = urllib.request.Request(url, headers={"User-Agent": "portfolio-booking/1.0"})
     # Security lint (bandit B310): scheme checked above.
     with urllib.request.urlopen(request, timeout=10) as response:  # nosec B310
         data = response.read(MAX_FEED_BYTES + 1)
     if len(data) > MAX_FEED_BYTES:
-        raise ValueError("Calendar feed is too large")
+        raise CalendarFeedError("Calendar feed is too large")
     return data
 
 

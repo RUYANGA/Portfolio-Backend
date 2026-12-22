@@ -19,14 +19,14 @@ from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from apps.booking.exceptions import CalendarUnavailable
+from apps.booking.models import Booking, BookingSettings, MeetingType, split_emails, validate_weekly_hours
+from apps.booking.services.availability import _key, calendar_busy, feed_statuses
+from apps.booking.services.bookings import cancel_booking
+from apps.booking.services.invites import owner_name
 from apps.caching import Tag, invalidate
 from apps.portfolio.api.admin.auth import AdminAPIView, ExpiringTokenAuthentication
 from apps.portfolio.api.admin.views import AdminViewSet
-
-from .api import cancel_booking
-from .availability import CalendarUnavailable, _key, calendar_busy, feed_statuses
-from .invites import owner_name
-from .models import Booking, BookingSettings, MeetingType, split_emails, validate_weekly_hours
 
 
 class BookingSettingsSerializer(serializers.ModelSerializer):

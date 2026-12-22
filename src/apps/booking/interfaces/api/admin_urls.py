@@ -3,7 +3,12 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
-from .admin_api import BookingAdminViewSet, BookingSettingsView, CalendarCheckView, MeetingTypeAdminViewSet
+from apps.booking.interfaces.api.admin_views import (
+    BookingAdminViewSet,
+    BookingSettingsView,
+    CalendarCheckView,
+    MeetingTypeAdminViewSet,
+)
 
 router = DefaultRouter(trailing_slash=True)
 router.include_root_view = False

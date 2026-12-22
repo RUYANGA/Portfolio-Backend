@@ -7,9 +7,9 @@ from django.contrib.auth import get_user_model
 from django.core import mail
 from django.test import TestCase, override_settings
 
-from apps.booking.invites import build_ics, lead_text
 from apps.booking.management.commands.send_booking_reminders import send_due_reminders
 from apps.booking.models import Booking, BookingSettings
+from apps.booking.services.invites import build_ics, lead_text
 
 NOW = datetime(2026, 12, 1, 8, 0, tzinfo=dt_timezone.utc)
 OWNER = "owner@gmail.example\nowner@work.example"

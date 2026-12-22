@@ -10,8 +10,8 @@ from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
-from apps.booking import availability
 from apps.booking.models import Booking, BookingSettings, MeetingType
+from apps.booking.services import availability
 
 GOOGLE = "https://calendar.google.com/calendar/ical/x/private-y/basic.ics"
 OUTLOOK = "https://outlook.office365.com/owa/calendar/a/b/reachcalendar.ics"
@@ -83,7 +83,7 @@ class BookingAdminApiTests(TestCase):
 
         with (
             mock.patch.object(availability, "_fetch", side_effect=fetch),
-            self.assertLogs("apps.booking.availability", "WARNING"),
+            self.assertLogs("apps.booking.services.availability", "WARNING"),
         ):
             feeds = self.api("post", "calendars/check/").json()["feeds"]
         self.assertEqual([(f["label"], f["ok"]) for f in feeds], [("Google Calendar", True), ("Outlook", False)])

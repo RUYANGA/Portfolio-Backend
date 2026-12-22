@@ -8,8 +8,8 @@ from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.test import TestCase, override_settings
 
-from apps.booking import availability
 from apps.booking.models import Booking, BookingSettings, MeetingType
+from apps.booking.services import availability
 
 UTC = dt_timezone.utc
 GOOGLE = "https://calendar.google.com/calendar/ical/me%40gmail.com/private-abc/basic.ics"
@@ -130,7 +130,7 @@ class AvailabilityTests(TestCase):
     @override_settings(BOOKING_BUSY_CALENDARS=[GOOGLE])
     def test_unreadable_calendar_offers_no_slots(self):
         with feeds({GOOGLE: OSError("timeout")}):
-            with self.assertLogs("apps.booking.availability", "WARNING"):
+            with self.assertLogs("apps.booking.services.availability", "WARNING"):
                 with self.assertRaises(availability.CalendarUnavailable):
                     self.slots()
         status = availability.feed_statuses()[0]
@@ -142,7 +142,7 @@ class AvailabilityTests(TestCase):
         with feeds({GOOGLE: GOOGLE_FEED}):
             first = self.slots()
         cache.delete(availability._key(GOOGLE, "fresh"))
-        with feeds({GOOGLE: OSError("timeout")}), self.assertLogs("apps.booking.availability", "WARNING"):
+        with feeds({GOOGLE: OSError("timeout")}), self.assertLogs("apps.booking.services.availability", "WARNING"):
             self.assertEqual(self.slots(), first)
 
     @override_settings(BOOKING_BUSY_CALENDARS=[GOOGLE])
@@ -224,7 +224,7 @@ class FeedRefreshAndErrorTests(TestCase):
         import urllib.error
 
         error = urllib.error.HTTPError(GOOGLE, 404, "Not Found", {}, None)  # type: ignore[arg-type]
-        with feeds({GOOGLE: error}), self.assertLogs("apps.booking.availability", "WARNING"):
+        with feeds({GOOGLE: error}), self.assertLogs("apps.booking.services.availability", "WARNING"):
             with self.assertRaises(availability.CalendarUnavailable):
                 availability.calendar_busy(NOW + timedelta(days=5), BookingSettings.load().tz)
         status = availability.feed_statuses()[0]

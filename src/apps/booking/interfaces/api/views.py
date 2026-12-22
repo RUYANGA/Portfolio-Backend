@@ -17,7 +17,7 @@ A visitor's own booking (manage/<token>/) is personal and never cached.
 import logging
 import secrets
 from datetime import datetime, timedelta
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from zoneinfo import ZoneInfo
 
 from django.conf import settings
 from django.db import transaction
@@ -25,35 +25,28 @@ from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
-from rest_framework import serializers, status
+from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from apps.caching import Tag, cached_response
-
-from .availability import CalendarUnavailable, available_slots, is_available
-from .invites import booking_emails, owner_name
-from .models import Booking, BookingSettings, MeetingType
-from .video import (
+from apps.booking.clients.video import (
     create_meeting_link,
     google_connect_url,
     google_exchange_code,
     insert_google_event_for_guest,
 )
+from apps.booking.exceptions import CalendarUnavailable
+from apps.booking.interfaces.api.serializers import BookingRequestSerializer, MeetingTypeSerializer
+from apps.booking.models import Booking, BookingSettings, MeetingType
+from apps.booking.services.availability import available_slots, is_available
+from apps.booking.services.bookings import cancel_booking, send_booking_emails
+from apps.booking.services.invites import owner_name
+from apps.caching import Tag, cached_response
 
 logger = logging.getLogger(__name__)
 
 UNAVAILABLE = "Availability can't be checked right now. Please try again in a few minutes."
-
-
-def send_booking_emails(booking: Booking, cancel: bool = False, cancelled_by: str = "") -> None:
-    """Send the invitations; the booking is already saved, so a mail failure is only logged."""
-    for message in booking_emails(booking, cancel=cancel, cancelled_by=cancelled_by):
-        try:
-            message.send()
-        except Exception:  # noqa: BLE001
-            logger.exception("Booking email to %s failed", ", ".join(message.to))
 
 
 def booking_payload(booking: Booking, config: BookingSettings) -> dict:
@@ -73,52 +66,6 @@ def booking_payload(booking: Booking, config: BookingSettings) -> dict:
             and getattr(settings, "GOOGLE_CALENDAR_CLIENT_SECRET", "")
         ),
     }
-
-
-class MeetingTypeSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = MeetingType
-        fields = ["slug", "title", "duration_minutes", "description"]
-
-
-class BookingRequestSerializer(serializers.Serializer):
-    type = serializers.SlugField()
-    start = serializers.DateTimeField()
-    name = serializers.CharField(max_length=120)
-    email = serializers.EmailField()
-    company = serializers.CharField(max_length=120, required=False, allow_blank=True)
-    notes = serializers.CharField(max_length=2000)
-    timezone = serializers.CharField(max_length=64, required=False, allow_blank=True)
-    # Honeypot: hidden from people, filled in by bots.
-    website = serializers.CharField(required=False, allow_blank=True)
-
-    def validate_type(self, value):
-        meeting_type = MeetingType.objects.filter(slug=value, is_active=True).first()
-        if meeting_type is None:
-            raise serializers.ValidationError("Choose one of the meeting types.")
-        return meeting_type
-
-    def validate_name(self, value):
-        if len(value.strip()) < 2:
-            raise serializers.ValidationError("Enter your name.")
-        return value.strip()
-
-    def validate_notes(self, value):
-        text = value.strip()
-        if not text:
-            raise serializers.ValidationError("Please tell me what you'd like to discuss.")
-        return text
-
-    def validate_timezone(self, value):
-        try:
-            return ZoneInfo(value).key if value else ""
-        except (ZoneInfoNotFoundError, ValueError):
-            return ""
-
-    def validate(self, attrs):
-        if attrs.pop("website", ""):
-            raise serializers.ValidationError("Booking could not be made.")
-        return attrs
 
 
 class BookingView(APIView):
@@ -246,15 +193,6 @@ class CancelBookingView(APIView):
             return Response({"detail": "This meeting has already started."}, status=status.HTTP_409_CONFLICT)
         cancel_booking(booking, reason=str(request.data.get("reason", ""))[:300], cancelled_by=booking.name)
         return Response(booking_payload(booking, BookingSettings.load()))
-
-
-def cancel_booking(booking: Booking, reason: str = "", cancelled_by: str = "") -> None:
-    booking.status = Booking.Status.CANCELLED
-    booking.cancelled_at = timezone.now()
-    booking.cancel_reason = reason.strip()
-    booking.sequence += 1
-    booking.save(update_fields=["status", "cancelled_at", "cancel_reason", "sequence"])
-    send_booking_emails(booking, cancel=True, cancelled_by=cancelled_by)
 
 
 class GoogleCalendarConnectView(APIView):

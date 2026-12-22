@@ -2,7 +2,7 @@
 
 from django.urls import path
 
-from .api import (
+from apps.booking.interfaces.api.views import (
     BookingView,
     CancelBookingView,
     GoogleCalendarCallbackView,

@@ -8,8 +8,8 @@ from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
-from apps.booking import availability
 from apps.booking.models import WEEKDAYS, Booking, BookingSettings
+from apps.booking.services import availability
 
 OWNER_CALENDARS = "me@gmail.com\nme@company.com"
 
@@ -140,7 +140,7 @@ class BookingApiTests(TestCase):
     @override_settings(BOOKING_BUSY_CALENDARS=["https://calendar.google.com/private.ics"])
     def test_unreadable_calendar_returns_503(self):
         with mock.patch.object(availability, "_fetch", side_effect=OSError("down")):
-            with self.assertLogs("apps.booking.availability", "WARNING"):
+            with self.assertLogs("apps.booking.services.availability", "WARNING"):
                 res = self.client.get(
                     "/api/booking/slots/",
                     {
@@ -180,6 +180,6 @@ class BookingApiTests(TestCase):
 
     def test_mail_failure_keeps_the_booking(self):
         with mock.patch("django.core.mail.EmailMultiAlternatives.send", side_effect=OSError("smtp down")):
-            with self.assertLogs("apps.booking.api", "ERROR"):
+            with self.assertLogs("apps.booking.services.bookings", "ERROR"):
                 self.assertEqual(self.book().status_code, 201)
         self.assertEqual(Booking.objects.count(), 1)

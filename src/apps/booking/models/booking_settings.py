@@ -1,7 +1,5 @@
 """Your availability rules and where invitations go (a single record), with their validators."""
 
-import secrets
-import uuid
 from datetime import time
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 

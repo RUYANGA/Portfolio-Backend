@@ -2,9 +2,7 @@
 
 import secrets
 import uuid
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from django.core.exceptions import ValidationError
 from django.db import models
 
 from .meeting_type import MeetingType

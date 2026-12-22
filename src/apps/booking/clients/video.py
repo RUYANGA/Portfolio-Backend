@@ -14,7 +14,8 @@ from uuid import uuid4
 
 from django.conf import settings
 
-from .models import Booking, BookingSettings
+from apps.booking.exceptions import VideoProviderError
+from apps.booking.models import Booking, BookingSettings
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +28,7 @@ class VideoMeeting:
 
 def _require_https(url: str) -> None:
     if not url.startswith("https://"):
-        raise ValueError("Video provider URLs must use https")
+        raise VideoProviderError("Video provider URLs must use https")
 
 
 def _post_json(url: str, payload: dict, headers: dict[str, str], timeout: int = 12) -> dict:
