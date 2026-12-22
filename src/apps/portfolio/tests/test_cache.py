@@ -14,7 +14,7 @@ from django.test import override_settings
 from django.utils import timezone
 
 from apps import caching
-from apps.analytics import report
+from apps.analytics.services import report
 from apps.booking.models import WEEKDAYS, Booking, BookingSettings, MeetingType
 from apps.portfolio.models import ContactSubject, Profile, Project, SkillGroup
 

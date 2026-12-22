@@ -5,15 +5,11 @@ POST /api/analytics/collect/   called by the Next.js site's server (never by bro
                                the shared ANALYTICS_KEY. It forwards the visitor's IP, browser and the
                                country/city that Vercel works out from the IP.
 GET  /api/admin/analytics/     the dashboard report (?days=1..365&tz=Area/City&country=…), staff token
-                               required. Built in report.py.
+                               required. Built in services/report.py.
 """
 
-import hashlib
 import hmac
 import re
-from datetime import date
-from typing import Any
-from urllib.parse import urlparse
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.conf import settings
@@ -23,80 +19,20 @@ from django.utils import timezone
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.portfolio.api.admin.auth import AdminAPIView
-
-from . import live, report
-from .models import Hit
-
-MAX_DURATION = 30 * 60  # a tab left open overnight shouldn't count as hours of reading
-EVENTS = {"cv_download", "booking", "contact", "project_open", "lab_open", "share", "outbound", "section"}
-
-BOT = re.compile(
-    r"bot|crawl|spider|slurp|preview|facebookexternalhit|headless|lighthouse|pingdom|uptime|monitor|"
-    r"curl|wget|python-requests|httpx|axios|go-http|java/|okhttp|scrapy|vercel-screenshot",
-    re.I,
+from apps.analytics.exceptions import InvalidHit
+from apps.analytics.models import Hit
+from apps.analytics.services import live, report
+from apps.analytics.services.collect import (
+    BOT,
+    MAX_DURATION,
+    check_kind,
+    clean_path,
+    parse_user_agent,
+    referrer_host,
+    text,
+    visitor_hash,
 )
-# Paths that carry a private token are counted without it.
-PRIVATE_PATHS = [(re.compile(r"^/book/manage/[^/]+"), "/book/manage")]
-
-
-# ---------- collecting ----------
-
-
-def parse_user_agent(ua: str) -> tuple[str, str, str]:
-    """(device, browser, os) from a User-Agent string, good enough for a dashboard."""
-    if re.search(r"iPad|Tablet", ua) or ("Android" in ua and "Mobile" not in ua):
-        device = "Tablet"
-    elif re.search(r"Mobi|iPhone|iPod|Android", ua):
-        device = "Mobile"
-    else:
-        device = "Desktop"
-
-    browsers = [
-        (r"Edg(e|A|iOS)?/", "Edge"),
-        (r"OPR/|Opera", "Opera"),
-        (r"SamsungBrowser", "Samsung Internet"),
-        (r"Firefox|FxiOS", "Firefox"),
-        (r"Chrome|CriOS", "Chrome"),
-        (r"Version/[\d.]+.*Safari", "Safari"),
-    ]
-    browser = next((name for pattern, name in browsers if re.search(pattern, ua)), "Other")
-
-    systems = [
-        (r"iPhone|iPad|iPod", "iOS"),
-        (r"Android", "Android"),
-        (r"Windows", "Windows"),
-        (r"CrOS", "ChromeOS"),
-        (r"Mac OS X|Macintosh", "macOS"),
-        (r"Linux", "Linux"),
-    ]
-    os_name = next((name for pattern, name in systems if re.search(pattern, ua)), "Other")
-    return device, browser, os_name
-
-
-def clean_path(value: Any) -> str:
-    path = str(value or "/").split("?")[0].split("#")[0][:200] or "/"
-    if not path.startswith("/"):
-        path = "/" + path
-    for pattern, replacement in PRIVATE_PATHS:
-        path = pattern.sub(replacement, path)
-    return path
-
-
-def referrer_host(value: Any) -> str:
-    host = (urlparse(str(value or "")).hostname or "").lower().removeprefix("www.")
-    own = (urlparse(settings.SITE_URL).hostname or "").lower().removeprefix("www.")
-    return "" if not host or host == own else host[:120]
-
-
-def visitor_hash(ip: str, ua: str, day: date) -> str:
-    """Same person + browser on the same day gives the same value; nothing more can be learned from it."""
-    raw = f"{settings.SECRET_KEY}:{day.isoformat()}:{ip}:{ua}".encode()
-    return hashlib.sha256(raw).hexdigest()[:16]
-
-
-def text(value: Any, limit: int) -> str:
-    return str(value or "").strip()[:limit]
+from apps.portfolio.api.admin.auth import AdminAPIView
 
 
 class CollectView(APIView):
@@ -136,10 +72,10 @@ class CollectView(APIView):
         ua = text(data.get("ua"), 400)
         if not ua or BOT.search(ua):
             return Response(status=204)
-        if kind == "event" and data.get("name") not in EVENTS:
-            return Response({"detail": "Unknown event."}, status=400)
-        if kind not in ("view", "event"):
-            return Response({"detail": "Unknown type."}, status=400)
+        try:
+            check_kind(kind, data.get("name"))
+        except InvalidHit as error:
+            return Response({"detail": str(error)}, status=400)
 
         country = text(data.get("country"), 2).upper()
         device, browser, os_name = parse_user_agent(ua)

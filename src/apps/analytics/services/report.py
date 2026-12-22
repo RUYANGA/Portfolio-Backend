@@ -17,9 +17,8 @@ from zoneinfo import ZoneInfo
 from django.db.models import Q
 from django.utils import timezone
 
+from apps.analytics.models import Hit
 from apps.caching import Tag, cached
-
-from .models import Hit
 
 ATTRIBUTE_FILTERS = ("country", "city", "device", "browser", "os", "language")
 FILTERS = (*ATTRIBUTE_FILTERS, "source", "page")

@@ -2,7 +2,7 @@
 
 from django.urls import path
 
-from .views import AnalyticsReportView, CollectView, LiveTicketView
+from apps.analytics.interfaces.api.views import AnalyticsReportView, CollectView, LiveTicketView
 
 collect = [path("collect/", CollectView.as_view(), name="analytics-collect")]
 report = [

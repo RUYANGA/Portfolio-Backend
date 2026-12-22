@@ -1,5 +1,7 @@
 """
-Live analytics over WebSocket: wss://<api>/ws/analytics/?ticket=…
+Live analytics: publishing events, one-minute tickets and listening for events.
+
+The WebSocket itself (wss://<api>/ws/analytics/?ticket=…) is in interfaces/realtime/socket.py.
 
 - The collector publishes every page view, action and departure with PostgreSQL NOTIFY, so every
   server process sees it without Redis or any other service.
@@ -14,17 +16,15 @@ import json
 import logging
 import re
 from typing import Any, Awaitable, Callable
-from urllib.parse import parse_qs
 
 import psycopg
-from asgiref.sync import sync_to_async
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core import signing
 from django.db import connection
 from django.utils import timezone
 
-from . import report
+from apps.analytics.services import report
 
 log = logging.getLogger("apps.analytics.live")
 
@@ -87,7 +87,7 @@ def origin_allowed(origin: str) -> bool:
     return bool(settings.DEBUG and re.match(r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$", origin))
 
 
-# ---------- the socket ----------
+# ---------- listening (used by interfaces/realtime/socket.py) ----------
 
 
 def presence_snapshot() -> dict[str, Any]:
@@ -118,54 +118,3 @@ async def listen(queue: "asyncio.Queue[str]") -> None:
         except Exception:  # noqa: BLE001
             log.warning("Live analytics listener lost the database; retrying", exc_info=True)
             await asyncio.sleep(3)
-
-
-async def send_json(send: Send, data: dict[str, Any]) -> None:
-    await send({"type": "websocket.send", "text": json.dumps(data, default=str)})
-
-
-async def analytics_socket(scope: Scope, receive: Receive, send: Send) -> None:
-    message = await receive()
-    if message.get("type") != "websocket.connect":
-        return
-    headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope.get("headers", [])}
-    ticket = parse_qs(scope.get("query_string", b"").decode()).get("ticket", [""])[0]
-    if not origin_allowed(headers.get("origin", "")) or not await sync_to_async(ticket_user)(ticket):
-        await send({"type": "websocket.close", "code": 4403})  # the dashboard fetches a new ticket
-        return
-    await send({"type": "websocket.accept"})
-
-    queue: asyncio.Queue[str] = asyncio.Queue()
-    listener = asyncio.create_task(listen(queue))
-    closed = asyncio.Event()
-
-    async def watch_client() -> None:
-        while True:
-            incoming = await receive()
-            if incoming.get("type") == "websocket.disconnect":
-                closed.set()
-                return
-
-    watcher = asyncio.create_task(watch_client())
-    try:
-        await send_json(send, await sync_to_async(presence_snapshot)())
-        loop = asyncio.get_running_loop()
-        next_presence = loop.time() + PRESENCE_EVERY
-        while not closed.is_set():
-            timeout = max(0.0, next_presence - loop.time())
-            try:
-                payload = await asyncio.wait_for(queue.get(), timeout=timeout)
-            except asyncio.TimeoutError:
-                await send_json(send, await sync_to_async(presence_snapshot)())
-                next_presence = loop.time() + PRESENCE_EVERY
-                continue
-            await send({"type": "websocket.send", "text": payload})
-            if json.loads(payload).get("type") in ("view", "leave"):  # someone arrived or left
-                await send_json(send, await sync_to_async(presence_snapshot)())
-                next_presence = loop.time() + PRESENCE_EVERY
-    # Security lint (bandit B110): the client is gone or the socket broke.
-    except Exception:  # noqa: BLE001  # nosec B110
-        pass
-    finally:
-        listener.cancel()
-        watcher.cancel()

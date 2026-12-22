@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from django.db import connection
 
-from apps.analytics import live
+from apps.analytics.services import live
 from apps.assistant.models import ChatLog
 
 
