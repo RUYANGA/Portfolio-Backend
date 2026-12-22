@@ -237,6 +237,38 @@ class FailoverTests(SimpleTestCase):
         self.assertEqual(sleep.call_count, 1)
         self.assertEqual(len(self.calls), 6)
 
+    @override_settings(LLM_MAX_WAIT=15)
+    def test_sync_waits_once_when_every_key_is_only_briefly_limited(self):
+        for name in ("big/1", "big/2", "small/1"):
+            self.breaks(name, rate_limited("2"))
+
+        def free_up(seconds: float) -> None:
+            self.providers["big/1"].error = None
+
+        with mock.patch.object(failover.time, "sleep", side_effect=free_up) as sleep:
+            self.assertEqual(llm.chat_model().invoke([HumanMessage("hi")]).content, "Hello there ")
+        sleep.assert_called_once_with(2.0)
+
+    def test_sync_raises_the_last_error_when_everything_fails(self):
+        for name in ("big/1", "big/2", "small/1"):
+            self.breaks(name, status_error(openai.InternalServerError, 503))
+        with self.assertRaises(openai.InternalServerError):
+            llm.chat_model().invoke([HumanMessage("hi")])
+
+    def test_sync_no_switch_once_the_answer_has_started(self):
+        self.breaks("big/1", status_error(openai.InternalServerError, 500), after=1)
+        with self.assertRaises(openai.InternalServerError):
+            llm.chat_model().invoke([HumanMessage("hi")])
+        self.assertEqual(self.calls, ["big/1"])
+
+    def test_sync_cache_outage_does_not_stop_answers(self):
+        self.breaks("big/1", rate_limited())
+        with (
+            mock.patch.object(failover.cache, "get_many", side_effect=ConnectionError),
+            mock.patch.object(failover.cache, "set", side_effect=ConnectionError),
+        ):
+            self.assertEqual(llm.chat_model().invoke([HumanMessage("hi")]).content, "Hello there ")
+
     @override_settings(LLM_API_KEYS=[], LLM_FALLBACKS=[])
     def test_nothing_configured(self):
         with self.assertRaises(openai.APIConnectionError):

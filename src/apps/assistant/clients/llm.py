@@ -41,7 +41,8 @@ class ReplyInfo:
 
 
 def is_configured() -> bool:
-    return bool(settings.LLM_API_KEYS and settings.LLM_MODEL)
+    """True when at least one model has a key: the primary one or any fallback."""
+    return bool(deployments())
 
 
 def chat_model() -> BaseChatModel:
@@ -96,15 +97,20 @@ async def stream_reply(
             if chunk.usage_metadata:  # summed over every model call in the turn
                 info.input_tokens = (info.input_tokens or 0) + chunk.usage_metadata["input_tokens"]
                 info.output_tokens = (info.output_tokens or 0) + chunk.usage_metadata["output_tokens"]
-    except GraphRecursionError as exc:
+    except (GraphRecursionError, openai.APIError) as exc:
+        log_failure(exc)
+        raise AssistantUnavailable from exc
+
+
+def log_failure(exc: Exception) -> None:
+    """Why no answer came; the visitor only sees a friendly "try again"."""
+    if isinstance(exc, GraphRecursionError):
         logger.warning("Assistant: the agent used more than %s steps", settings.ASSISTANT_MAX_ITERATIONS)
-        raise AssistantUnavailable from exc
-    except openai.RateLimitError as exc:
+    elif isinstance(exc, openai.RateLimitError):
         logger.warning("Assistant: every key and model is rate limited: %s", exc.message)
-        raise AssistantUnavailable from exc
-    except openai.APIStatusError as exc:
+    elif isinstance(exc, openai.APIStatusError):
         logger.error("Assistant: model API error %s: %s", exc.status_code, exc.message)
-        raise AssistantUnavailable from exc
-    except openai.APIConnectionError as exc:
+    elif isinstance(exc, openai.APIConnectionError):
         logger.error("Assistant: couldn't reach the model API: %s", exc)
-        raise AssistantUnavailable from exc
+    elif isinstance(exc, openai.APIError):  # e.g. an error event sent mid-stream
+        logger.error("Assistant: model API error: %s", exc.message)
