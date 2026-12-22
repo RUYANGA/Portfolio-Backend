@@ -236,47 +236,11 @@ MICROSOFT_CLIENT_SECRET = env("MICROSOFT_CLIENT_SECRET", "")
 MICROSOFT_USER_ID = env("MICROSOFT_USER_ID", "")
 
 # ---------- AI assistant ("Ask Merci's AI", POST /api/assistant/chat/) ----------
-# Any OpenAI-compatible chat API; Groq by default, called through a LiteLLM router with key
-# rotation and fallback models (see apps/assistant/clients/router.py). Server-side only: keys never
-# reach the browser. Without a key the chat answers 503 and the site shows a friendly "offline" message.
+# Any OpenAI-compatible chat API; Groq by default. Server-side only: the key never reaches the
+# browser. Without a key the chat answers 503 and the site shows a friendly "offline" message.
 LLM_API_KEY = env("LLM_API_KEY") or env("GROQ_API_KEY")
 LLM_BASE_URL = env("LLM_BASE_URL", "https://api.groq.com/openai/v1")
 LLM_MODEL = env("LLM_MODEL", "openai/gpt-oss-120b")
-# More keys for the same model (comma-separated). The router spreads requests across every key and,
-# when one is rate limited or failing, rests it for LLM_ROUTER_COOLDOWN seconds and uses the next.
-LLM_API_KEYS = list(dict.fromkeys(k.strip() for k in [LLM_API_KEY, *env("LLM_API_KEYS", "").split(",")] if k.strip()))
-
-
-def _fallbacks() -> list[dict]:
-    """
-    LLM_FALLBACK_1_MODEL … LLM_FALLBACK_5_MODEL, tried in order once every primary key has failed.
-    Each may set its own _BASE_URL and _API_KEYS (comma-separated); left empty they reuse the
-    primary ones (on Groq a different model has its own rate limits, even with the same key).
-    """
-    found = []
-    for n in range(1, 6):
-        model = env(f"LLM_FALLBACK_{n}_MODEL", "").strip()
-        if not model:
-            continue
-        keys = [k.strip() for k in env(f"LLM_FALLBACK_{n}_API_KEYS", "").split(",") if k.strip()]
-        found.append(
-            {
-                "model": model,
-                "base_url": env(f"LLM_FALLBACK_{n}_BASE_URL", "").strip() or LLM_BASE_URL,
-                "api_keys": keys or LLM_API_KEYS,
-            }
-        )
-    return found
-
-
-LLM_FALLBACKS = _fallbacks()
-# LiteLLM reads its bundled model list instead of downloading one from GitHub on every start.
-os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
-# Seconds a failing or rate-limited key rests, failures allowed per minute before it rests, and
-# retries on the same model before moving to the next fallback.
-LLM_ROUTER_COOLDOWN = int(env("LLM_ROUTER_COOLDOWN", "60"))
-LLM_ROUTER_ALLOWED_FAILS = int(env("LLM_ROUTER_ALLOWED_FAILS", "1"))
-LLM_ROUTER_RETRIES = int(env("LLM_ROUTER_RETRIES", "1"))
 # Low temperature keeps answers close to the portfolio content.
 LLM_TEMPERATURE = float(env("LLM_TEMPERATURE", "0.2"))
 # For reasoning models (gpt-oss): low | medium | high. Empty to leave it to the provider.
