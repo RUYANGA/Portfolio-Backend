@@ -14,6 +14,7 @@ from apps.assistant.clients import llm
 from apps.assistant.constants import DECLINED, TRUNCATED_NOTE, UNAVAILABLE
 from apps.assistant.exceptions import AssistantUnavailable
 from apps.assistant.models import ChatLog
+from apps.assistant.services.live import announce
 from apps.assistant.services.visitor import Visitor
 
 logger = logging.getLogger(__name__)
@@ -72,8 +73,9 @@ async def save_log(
     visitor: Visitor | None = None,
 ) -> None:
     visitor = visitor or Visitor()
-    try:
-        await sync_to_async(ChatLog.objects.create)(
+
+    def record() -> None:
+        log = ChatLog.objects.create(
             session_id=session_id,
             question=question,
             answer=answer,
@@ -86,5 +88,9 @@ async def save_log(
             country=visitor.country,
             city=visitor.city,
         )
+        announce(log)  # the dashboard's AI chats page updates in real time
+
+    try:
+        await sync_to_async(record)()
     except Exception:  # noqa: BLE001 - logging is a bonus; it must not break the answer
         logger.exception("Assistant: couldn't save the chat log")
