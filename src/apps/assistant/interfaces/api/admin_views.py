@@ -1,9 +1,9 @@
 """
 Dashboard endpoints for the AI assistant's chat logs, under /api/admin/assistant/ (staff token).
 
-summary/                    GET     totals, questions per day, top countries   ?days=1..365 (default 30)
+summary/                    GET     totals, questions per day, top 5 countries   ?days=1..365 (default 30)
 conversations/              GET     conversations, newest first    ?days= &q=text &outcome=issues|<outcome>
-                                                                   &country=<ISO code> &page=
+                                                                   &country=<ISO code or name> &page=
                             DELETE  delete every chat log (all time); returns {"deleted": n}
 conversations/<key>/        GET     every question and answer of one conversation
                             DELETE  delete that conversation
@@ -30,7 +30,7 @@ from apps.assistant.models import ChatLog
 from apps.portfolio.api.admin.auth import AdminAPIView
 
 PAGE_SIZE = 25
-TOP_COUNTRIES = 6
+TOP_COUNTRIES = 5
 ISSUES = [ChatLog.Outcome.DECLINED, ChatLog.Outcome.TRUNCATED, ChatLog.Outcome.ERROR]
 
 
@@ -124,7 +124,8 @@ class SummaryView(AdminAPIView):
         today = timezone.localdate()
         # Every day of the period, oldest first, with 0 for quiet days so the chart keeps its scale.
         countries = (
-            logs.exclude(country_code="")
+            # Chats sent without a country code (older widgets) still count, by country name.
+            logs.exclude(country_code="", country="")
             .values("country_code", "country")
             .annotate(questions=Count("id"))
             .order_by("-questions", "country")[:TOP_COUNTRIES]
@@ -146,8 +147,11 @@ class ConversationListView(AdminAPIView):
             logs = logs.filter(outcome__in=ISSUES)
         elif outcome in ChatLog.Outcome.values:
             logs = logs.filter(outcome=outcome)
-        if country := request.query_params.get("country", "").strip().upper()[:2]:
-            logs = logs.filter(country_code=country)
+        country = request.query_params.get("country", "").strip()[:60]
+        if len(country) == 2:  # an ISO code
+            logs = logs.filter(country_code=country.upper())
+        elif country:  # a country name, for chats logged without a code
+            logs = logs.filter(country__iexact=country)
 
         # Conversations in order of their latest matching question, newest first.
         keys: list[str] = []
