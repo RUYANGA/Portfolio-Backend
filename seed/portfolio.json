@@ -135,27 +135,6 @@
       ]
     },
     {
-      "role": "Backend Engineer",
-      "company": "AmaliTech",
-      "location": "Kigali, Rwanda",
-      "period": "Sept 2025 – Aug 2026",
-      "is_current": false,
-      "summary": "AI-powered backend microservices in an Agile team.",
-      "highlights": [
-        "Designed and built AI-powered backend microservices in Python, integrating AI/LLM capabilities into production APIs.",
-        "Implemented event-driven communication between microservices with Apache Kafka for reliable, asynchronous processing.",
-        "Deployed and maintained services on AWS with containerized, CI/CD-driven release workflows.",
-        "Used Redis for caching, sessions, and queueing to reduce latency and improve throughput."
-      ],
-      "technologies": [
-        "Python",
-        "Apache Kafka",
-        "Redis",
-        "AWS",
-        "Docker"
-      ]
-    },
-    {
       "role": "Django Full-Stack Intern",
       "company": "VONSUNG",
       "location": "Kigali, Rwanda (Hybrid)",
@@ -168,7 +147,13 @@
         "Designed PostgreSQL data models and implemented authentication and role-based access.",
         "Worked in a hybrid team, taking part in code reviews, testing and Git-based delivery."
       ],
-      "technologies": ["Python", "Django", "Django REST Framework", "PostgreSQL", "JavaScript"]
+      "technologies": [
+        "Python",
+        "Django",
+        "Django REST Framework",
+        "PostgreSQL",
+        "JavaScript"
+      ]
     },
     {
       "role": "Full-Stack Intern",
