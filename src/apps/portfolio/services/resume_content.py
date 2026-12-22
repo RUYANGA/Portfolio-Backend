@@ -12,8 +12,18 @@ from typing import Any
 from django.conf import settings
 from django.core.exceptions import ValidationError
 
-from .models import Certification, Education, Experience, Profile, Project, SkillGroup, split_commas, split_lines
-from .resume_pdf import SECTIONS, TITLES
+from apps.portfolio.exceptions import InvalidResume
+from apps.portfolio.models import (
+    Certification,
+    Education,
+    Experience,
+    Profile,
+    Project,
+    SkillGroup,
+    split_commas,
+    split_lines,
+)
+from apps.portfolio.services.resume_pdf import SECTIONS, TITLES
 
 SEED_FILE = Path(settings.BASE_DIR) / "seed" / "resume.json"
 
@@ -46,10 +56,10 @@ def _text(value: Any, limit: int, where: str) -> str:
     if value is None:
         return ""
     if not isinstance(value, (str, int, float)):
-        raise ValidationError(f"{where} must be text.")
+        raise InvalidResume(f"{where} must be text.")
     text = str(value).strip()
     if len(text) > limit:
-        raise ValidationError(f"{where} is too long ({len(text)} characters, at most {limit}).")
+        raise InvalidResume(f"{where} is too long ({len(text)} characters, at most {limit}).")
     return text
 
 
@@ -59,9 +69,9 @@ def _lines(value: Any, limit: int, where: str) -> list[str]:
     if value is None:
         return []
     if not isinstance(value, list):
-        raise ValidationError(f"{where} must be a list of lines.")
+        raise InvalidResume(f"{where} must be a list of lines.")
     if len(value) > MAX_BULLETS:
-        raise ValidationError(f"{where}: at most {MAX_BULLETS} bullet points.")
+        raise InvalidResume(f"{where}: at most {MAX_BULLETS} bullet points.")
     return [line for line in (_text(v, limit, where) for v in value) if line]
 
 
@@ -70,13 +80,13 @@ def _entries(section: str, items: Any) -> list[dict[str, Any]]:
     if items is None:
         return []
     if not isinstance(items, list):
-        raise ValidationError(f"{label} must be a list.")
+        raise InvalidResume(f"{label} must be a list.")
     if len(items) > MAX_ENTRIES:
-        raise ValidationError(f"{label}: at most {MAX_ENTRIES} entries.")
+        raise InvalidResume(f"{label}: at most {MAX_ENTRIES} entries.")
     cleaned = []
     for index, item in enumerate(items, start=1):
         if not isinstance(item, dict):
-            raise ValidationError(f"{label} entry {index} is invalid.")
+            raise InvalidResume(f"{label} entry {index} is invalid.")
         where = f"{label}, entry {index}"
         row: dict[str, Any] = {}
         for field, limit in ENTRIES[section].items():
@@ -92,13 +102,13 @@ def _entries(section: str, items: Any) -> list[dict[str, Any]]:
 def clean_content(data: Any) -> dict[str, Any]:
     """Validate and normalise content sent by the dashboard. Unknown keys are dropped."""
     if not isinstance(data, dict):
-        raise ValidationError("The CV must be an object.")
+        raise InvalidResume("The CV must be an object.")
     basics_in = data.get("basics") or {}
     if not isinstance(basics_in, dict):
-        raise ValidationError("Contact details must be an object.")
+        raise InvalidResume("Contact details must be an object.")
     basics = {key: _text(basics_in.get(key), limit, key.capitalize()) for key, limit in BASICS.items()}
     if not basics["name"]:
-        raise ValidationError("Your name is required.")
+        raise InvalidResume("Your name is required.")
 
     content: dict[str, Any] = {
         "basics": basics,
@@ -113,7 +123,7 @@ def clean_content(data: Any) -> dict[str, Any]:
     content["hidden"] = [key for key in dict.fromkeys(data.get("hidden") or []) if key in SECTIONS]
     titles = data.get("titles") or {}
     if not isinstance(titles, dict):
-        raise ValidationError("Section titles must be an object.")
+        raise InvalidResume("Section titles must be an object.")
     content["titles"] = {k: _text(v, 60, f"Title of {k}") for k, v in titles.items() if k in TITLES and v}
     return content
 

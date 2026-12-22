@@ -25,8 +25,8 @@ from apps.booking.services.availability import _key, calendar_busy, feed_statuse
 from apps.booking.services.bookings import cancel_booking
 from apps.booking.services.invites import owner_name
 from apps.caching import Tag, invalidate
-from apps.portfolio.api.admin.auth import AdminAPIView, ExpiringTokenAuthentication
-from apps.portfolio.api.admin.views import AdminViewSet
+from apps.portfolio.interfaces.api.admin.auth import AdminAPIView, ExpiringTokenAuthentication
+from apps.portfolio.interfaces.api.admin.views import AdminViewSet
 
 
 class BookingSettingsSerializer(serializers.ModelSerializer):

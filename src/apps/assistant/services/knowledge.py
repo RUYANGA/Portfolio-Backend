@@ -15,7 +15,6 @@ from django.http import HttpRequest
 from apps.assistant.constants import CONTEXT_CACHE_NAME, SITE_LINKS
 from apps.booking.models import BookingSettings, MeetingType
 from apps.caching import Tag, cached
-from apps.portfolio.media import absolute
 from apps.portfolio.models import (
     Certification,
     ContactSubject,
@@ -28,6 +27,7 @@ from apps.portfolio.models import (
     split_commas,
     split_lines,
 )
+from apps.portfolio.services.media import absolute
 
 
 def portfolio_context(request: HttpRequest | None = None) -> str:

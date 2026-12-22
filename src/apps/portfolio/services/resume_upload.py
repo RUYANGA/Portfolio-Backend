@@ -7,8 +7,9 @@ stays under what the dashboard's proxy can carry (Vercel functions accept about 
 """
 
 from django.conf import settings
-from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import UploadedFile
+
+from apps.portfolio.exceptions import InvalidCVUpload
 
 HEAD_BYTES = 1024  # PDF readers accept the %PDF- header anywhere in the first 1 KB
 TAIL_BYTES = 2048  # ...and the %%EOF marker near the end of the file
@@ -27,16 +28,16 @@ def human_size(size: int) -> str:
 def validate_pdf(upload: UploadedFile | None) -> UploadedFile:
     """Return the upload if it's a usable PDF, otherwise raise a ValidationError for the owner."""
     if upload is None or not hasattr(upload, "read"):
-        raise ValidationError("Choose a PDF file to upload.")
+        raise InvalidCVUpload("Choose a PDF file to upload.")
     name = (upload.name or "").strip()
     if not name.lower().endswith(".pdf"):
-        raise ValidationError("Only PDF files can be used as your CV.")
+        raise InvalidCVUpload("Only PDF files can be used as your CV.")
     size = upload.size or 0
     if size == 0:
-        raise ValidationError("That file is empty.")
+        raise InvalidCVUpload("That file is empty.")
     limit = max_upload_bytes()
     if size > limit:
-        raise ValidationError(f"That PDF is {human_size(size)}. The limit is {human_size(limit)}; export it smaller.")
+        raise InvalidCVUpload(f"That PDF is {human_size(size)}. The limit is {human_size(limit)}; export it smaller.")
 
     upload.seek(0)
     head = upload.read(HEAD_BYTES)
@@ -44,7 +45,7 @@ def validate_pdf(upload: UploadedFile | None) -> UploadedFile:
     tail = upload.read(TAIL_BYTES)
     upload.seek(0)
     if b"%PDF-" not in head:
-        raise ValidationError("That file isn't a valid PDF. Export your CV as PDF and try again.")
+        raise InvalidCVUpload("That file isn't a valid PDF. Export your CV as PDF and try again.")
     if b"%%EOF" not in tail:
-        raise ValidationError("That PDF looks incomplete. Export it again and try once more.")
+        raise InvalidCVUpload("That PDF looks incomplete. Export it again and try once more.")
     return upload

@@ -32,7 +32,7 @@ from apps.analytics.services.collect import (
     text,
     visitor_hash,
 )
-from apps.portfolio.api.admin.auth import AdminAPIView
+from apps.portfolio.interfaces.api.admin.auth import AdminAPIView
 
 
 class CollectView(APIView):

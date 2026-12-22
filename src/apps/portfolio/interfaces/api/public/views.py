@@ -11,7 +11,6 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.caching import Tag, cached_response
-from apps.portfolio.emails import contact_notification
 from apps.portfolio.models import (
     Certification,
     ContactSubject,
@@ -22,6 +21,7 @@ from apps.portfolio.models import (
     Project,
     SkillGroup,
 )
+from apps.portfolio.services.emails import contact_notification
 
 from .serializers import (
     CertificationSerializer,

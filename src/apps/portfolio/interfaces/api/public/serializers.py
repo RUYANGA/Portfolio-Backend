@@ -2,7 +2,6 @@
 
 from rest_framework import serializers
 
-from apps.portfolio.media import absolute
 from apps.portfolio.models import (
     Certification,
     ContactMessage,
@@ -17,6 +16,7 @@ from apps.portfolio.models import (
     split_commas,
     split_lines,
 )
+from apps.portfolio.services.media import absolute
 
 
 class SocialLinkSerializer(serializers.ModelSerializer):

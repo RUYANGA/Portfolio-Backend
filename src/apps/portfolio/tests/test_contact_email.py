@@ -80,7 +80,7 @@ class ContactEmailTests(SeedTestCase):
 
     def test_message_is_saved_even_when_sending_fails(self):
         with mock.patch("django.core.mail.EmailMultiAlternatives.send", side_effect=OSError("smtp down")):
-            with self.assertLogs("apps.portfolio.api.public.views", "ERROR"):
+            with self.assertLogs("apps.portfolio.interfaces.api.public.views", "ERROR"):
                 res = self.client.post("/api/contact/", BODY, content_type="application/json")
         self.assertEqual(res.status_code, 201)
         self.assertTrue(ContactMessage.objects.filter(email="ada@example.com").exists())

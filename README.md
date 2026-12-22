@@ -19,24 +19,46 @@ backend/
 ├── src/
 │   ├── apps/
 │   │   ├── caching.py         shared Redis cache: tags, invalidation, ETags
+│   │   │
+│   │   │   Every app has the same layout: models/ (one file per area), services/ (business
+│   │   │   logic), clients/ (outside APIs), interfaces/ (HTTP API, WebSocket, middleware),
+│   │   │   exceptions/ (the app's own errors, imported from apps.<app>.exceptions) and tests/.
+│   │   │
 │   │   ├── assistant/         "Ask Merci's AI" chat → /api/assistant/chat/
-│   │   │   ├── interfaces/api/    views.py, serializers.py, throttles.py, urls.py (HTTP layer)
-│   │   │   ├── services/          chat.py (streaming + logging), knowledge.py (context), prompts.py, visitor.py
+│   │   │   ├── interfaces/api/    views.py, admin_views.py, serializers.py, throttles.py, urls.py
+│   │   │   ├── services/          chat.py (streaming + logging), knowledge.py, prompts.py, visitor.py, live.py
 │   │   │   ├── agent/             LangGraph agent: graph.py, tools.py, memory.py
 │   │   │   ├── clients/llm.py     runs the agent on an OpenAI-compatible API (Groq by default)
 │   │   │   ├── models/            ChatLog
-│   │   │   ├── exceptions.py  constants.py  admin.py
-│   │   │   └── tests/             helpers + chat API, agent, tools, memory, visitor, prompt tests
-│   │   └── portfolio/
-│   │       ├── api/
-│   │       │   ├── public/        serializers.py, views.py, urls.py   → /api/...
-│   │       │   └── admin/         auth.py, serializers.py, views.py, urls.py   → /api/admin/...
+│   │   │   ├── exceptions/        AssistantError, AssistantUnavailable
+│   │   │   └── tests/
+│   │   ├── analytics/         visitor analytics → /api/analytics/, /api/admin/analytics/, /ws/analytics/
+│   │   │   ├── interfaces/api/        views.py, urls.py
+│   │   │   ├── interfaces/realtime/   socket.py (the dashboard's live WebSocket)
+│   │   │   ├── services/              collect.py (cleaning hits), report.py, live.py (NOTIFY, tickets)
+│   │   │   ├── models/                Hit
+│   │   │   ├── exceptions/            AnalyticsError, InvalidHit
+│   │   │   └── tests/
+│   │   ├── booking/           meeting booking → /api/booking/, /api/admin/booking/
+│   │   │   ├── interfaces/api/    views.py, admin_views.py, serializers.py, urls.py, admin_urls.py
+│   │   │   ├── services/          availability.py, bookings.py (emails, cancelling), invites.py (emails + .ics)
+│   │   │   ├── clients/video.py   video meeting links (Google Meet, Microsoft Teams)
+│   │   │   ├── models/            BookingSettings, MeetingType, Booking
+│   │   │   ├── exceptions/        BookingError, CalendarUnavailable, CalendarFeedError, VideoProviderError
+│   │   │   ├── management/commands/   send_booking_reminders
+│   │   │   ├── templates/         booking emails
+│   │   │   └── tests/
+│   │   └── portfolio/         site content, contact form and CV → /api/..., /api/admin/...
+│   │       ├── interfaces/api/public/   serializers.py, views.py, live.py, urls.py
+│   │       ├── interfaces/api/admin/    auth.py, serializers.py, views.py, resume.py, urls.py
+│   │       ├── interfaces/middleware.py  admin request de-duplication
+│   │       ├── services/          emails.py, media.py, resume_content.py, resume_pdf.py, resume_upload.py
+│   │       ├── models/            profile, content, contact, resume, admin_receipt
+│   │       ├── exceptions/        PortfolioError, ContentNotFound, InvalidResume, InvalidCVUpload
 │   │       ├── management/commands/   seed_portfolio, wait_for_db, ensure_superuser, clear_cache
-│   │       ├── migrations/
-│   │       ├── tests/             base.py + test_seed, test_public_api, test_admin_api, test_startup
-│   │       ├── models.py          content models
-│   │       ├── admin.py           Django admin (emergency use only)
-│   │       └── media.py           public URLs for uploaded files
+│   │       ├── fonts/  templates/  migrations/
+│   │       ├── tests/
+│   │       └── admin.py           Django admin (emergency use only)
 │   └── config/
 │       ├── settings/
 │       │   ├── base.py            shared settings, read from the environment

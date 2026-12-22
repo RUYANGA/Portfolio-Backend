@@ -23,11 +23,11 @@ from django.http import HttpResponse
 from rest_framework import exceptions
 from rest_framework.response import Response
 
-from apps.portfolio.media import absolute
 from apps.portfolio.models import Profile, Resume, ResumeVersion
-from apps.portfolio.resume_content import clean_content, first_draft, from_portfolio
-from apps.portfolio.resume_pdf import render
-from apps.portfolio.resume_upload import max_upload_bytes, validate_pdf
+from apps.portfolio.services.media import absolute
+from apps.portfolio.services.resume_content import clean_content, first_draft, from_portfolio
+from apps.portfolio.services.resume_pdf import render
+from apps.portfolio.services.resume_upload import max_upload_bytes, validate_pdf
 
 from .auth import AdminAPIView
 

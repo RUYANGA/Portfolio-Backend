@@ -53,7 +53,7 @@ SIDE_MARGIN = 40
 TOP_MARGIN = 26
 BOTTOM_MARGIN = 26
 
-FONT_DIR = Path(__file__).resolve().parent / "fonts"
+FONT_DIR = Path(__file__).resolve().parent.parent / "fonts"
 REGULAR, BOLD, ITALIC = "Carlito", "Carlito-Bold", "Carlito-Italic"
 
 

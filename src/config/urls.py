@@ -11,11 +11,11 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("api/admin/analytics/", include(analytics_urls.report)),
     path("api/admin/booking/", include("apps.booking.interfaces.api.admin_urls")),
     path("api/admin/assistant/", include("apps.assistant.interfaces.api.admin_urls")),
-    path("api/admin/", include("apps.portfolio.api.admin.urls")),
+    path("api/admin/", include("apps.portfolio.interfaces.api.admin.urls")),
     path("api/analytics/", include(analytics_urls.collect)),
     path("api/booking/", include("apps.booking.interfaces.api.urls")),
     path("api/assistant/", include("apps.assistant.interfaces.api.urls")),
-    path("api/", include("apps.portfolio.api.public.urls")),
+    path("api/", include("apps.portfolio.interfaces.api.public.urls")),
 ]
 
 # The admin dashboard is the Next.js app at /admin. Django's own admin stays available

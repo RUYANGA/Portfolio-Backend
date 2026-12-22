@@ -22,6 +22,7 @@ from rest_framework.views import APIView
 
 from apps.booking.models import MeetingType
 from apps.caching import Tag, cached, cached_response
+from apps.portfolio.exceptions import ContentNotFound
 from apps.portfolio.models import Certification, Experience, Lab, Profile, Project, SkillGroup, split_commas
 
 LIST_LIMIT = 5  # keep responses short enough to read in the panel
@@ -107,14 +108,10 @@ class RandomCertificationView(RandomPickView):
         ]
 
 
-class NotFound(Exception):
-    """Raised inside a cache build so a 404 is never stored."""
-
-
 def cached_or_404(name: str, request, build: Callable[[], dict], what: str) -> Response:
     try:
         return cached_response(name, request, build, tags=[Tag.PORTFOLIO])
-    except NotFound:
+    except ContentNotFound:
         return not_found(what)
 
 
@@ -126,7 +123,7 @@ class CurrentExperienceView(APIView):
     def build() -> dict:
         job = Experience.objects.filter(is_current=True).first() or Experience.objects.first()
         if job is None:
-            raise NotFound
+            raise ContentNotFound
         return {
             "role": job.role,
             "company": job.company,
