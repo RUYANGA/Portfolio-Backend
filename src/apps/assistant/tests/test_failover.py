@@ -1,5 +1,6 @@
 """Key rotation, resting keys and fallback models, with the provider faked."""
 
+import os
 from typing import Any
 from unittest import mock
 
@@ -314,3 +315,44 @@ class GeminiTests(SimpleTestCase):
     def test_other_providers_are_left_alone(self):
         payload = self.payload("https://api.groq.com/openai/v1")
         self.assertNotIn("extra_content", payload["messages"][1]["tool_calls"][0])
+
+
+class FallbackSettingsTests(SimpleTestCase):
+    """LLM_FALLBACK_<n>_* parsing: the primary keys never leave the primary provider."""
+
+    def fallbacks(self, **variables: str) -> list[dict]:
+        from config.settings import base
+
+        groq = "https://api.groq.com/openai/v1"
+        with (
+            mock.patch.dict(os.environ, variables),
+            mock.patch.multiple(base, LLM_BASE_URL=groq, LLM_API_KEYS=["groq-key"]),
+        ):
+            return base._fallbacks()
+
+    def test_same_provider_reuses_the_primary_keys(self):
+        found = self.fallbacks(LLM_FALLBACK_1_MODEL="openai/gpt-oss-20b")
+        self.assertEqual(found[0]["api_keys"], ["groq-key"])
+        self.assertEqual(found[0]["base_url"], "https://api.groq.com/openai/v1")
+
+    def test_another_provider_never_gets_the_primary_keys(self):
+        found = self.fallbacks(
+            LLM_FALLBACK_1_MODEL="google/gemma-4-31b-it:free", LLM_FALLBACK_1_BASE_URL="https://openrouter.ai/api/v1"
+        )
+        self.assertEqual(found[0]["api_keys"], [])
+
+    def test_another_provider_uses_its_own_keys(self):
+        found = self.fallbacks(
+            LLM_FALLBACK_1_MODEL="gemini-3.5-flash-lite",
+            LLM_FALLBACK_1_BASE_URL="https://generativelanguage.googleapis.com/v1beta/openai/",
+            LLM_FALLBACK_1_API_KEYS="g1, g2",
+        )
+        self.assertEqual(found[0]["api_keys"], ["g1", "g2"])
+
+    @override_settings(
+        LLM_MODEL="big",
+        LLM_API_KEYS=["groq-key"],
+        LLM_FALLBACKS=[{"model": "other", "base_url": "https://openrouter.ai/api/v1", "api_keys": []}],
+    )
+    def test_a_fallback_without_keys_is_left_out(self):
+        self.assertEqual([d.model for d in failover.deployments()], ["big"])
