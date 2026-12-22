@@ -296,3 +296,21 @@ class RealClientTests(SimpleTestCase):
 
         with mock.patch.object(ChatOpenAI, "_astream", fake_astream):
             self.assertEqual(async_to_sync(collect)(), ["Hello ", "there"])
+
+
+class GeminiTests(SimpleTestCase):
+    def payload(self, base_url: str) -> dict:
+        deployment = Deployment("fallback-2", "gemini-3.5-flash", base_url, 1, "key")
+        model = failover.model_for(deployment, 0.2, 512, 30.0, "low")
+        call = AIMessage("", tool_calls=[{"name": "current_time", "args": {}, "id": "call-1"}])
+        tool = {"role": "tool", "tool_call_id": "call-1", "content": "20:40"}
+        return model._get_request_payload([HumanMessage("time?"), call, tool])
+
+    def test_gemini_tool_calls_carry_the_signature_placeholder(self):
+        payload = self.payload("https://generativelanguage.googleapis.com/v1beta/openai/")
+        call = payload["messages"][1]["tool_calls"][0]
+        self.assertEqual(call["extra_content"], failover.SKIP_SIGNATURE)
+
+    def test_other_providers_are_left_alone(self):
+        payload = self.payload("https://api.groq.com/openai/v1")
+        self.assertNotIn("extra_content", payload["messages"][1]["tool_calls"][0])

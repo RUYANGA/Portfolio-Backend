@@ -338,6 +338,11 @@ A rate limit or provider outage never reaches visitors (`apps/assistant/clients/
    limit usually asks for a few seconds), it waits and tries once more. Only when that fails too does
    the visitor see the friendly "try again" message.
 
+Example chain: Groq `openai/gpt-oss-120b` (every key), then Groq `openai/gpt-oss-20b`, then Google
+`gemini-3.5-flash` through Gemini's OpenAI-compatible endpoint
+(`https://generativelanguage.googleapis.com/v1beta/openai/`). Gemini tool calls are sent back with
+Google's placeholder thought signature, so a conversation can move between providers mid-answer.
+
 Once an answer has started streaming it is never switched, so a visitor never sees two answers.
 
 ### Setup

@@ -120,11 +120,30 @@ def describe(error: BaseException) -> str:
     return f"{type(error).__name__}{f' {status}' if status else ''}"
 
 
+GEMINI_HOST = "generativelanguage.googleapis.com"
+# Gemini 3 rejects a tool call sent back without the "thought signature" it was given. LangChain
+# doesn't keep it, and after a failover the call may come from another model that never had one,
+# so every earlier tool call carries Google's documented placeholder that skips the check.
+SKIP_SIGNATURE = {"google": {"thought_signature": "skip_thought_signature_validator"}}
+
+
+class GeminiChatOpenAI(ChatOpenAI):
+    """ChatOpenAI for Gemini's OpenAI-compatible endpoint."""
+
+    def _get_request_payload(self, input_: Any, *, stop: list[str] | None = None, **kwargs: Any) -> dict:
+        payload = super()._get_request_payload(input_, stop=stop, **kwargs)
+        for message in payload.get("messages", []):
+            for call in message.get("tool_calls") or []:
+                call.setdefault("extra_content", SKIP_SIGNATURE)
+        return payload
+
+
 @functools.lru_cache(maxsize=64)
 def model_for(deployment: Deployment, temperature: float, max_tokens: int, timeout: float, effort: str) -> ChatOpenAI:
     """One client per key and model, reused across requests (keeps HTTP connections warm)."""
     options: dict[str, Any] = {"reasoning_effort": effort} if effort else {}
-    return ChatOpenAI(
+    cls = GeminiChatOpenAI if GEMINI_HOST in deployment.base_url else ChatOpenAI
+    return cls(
         model=deployment.model,
         api_key=SecretStr(deployment.api_key),
         base_url=deployment.base_url or None,
