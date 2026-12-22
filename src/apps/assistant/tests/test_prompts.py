@@ -22,6 +22,18 @@ class SystemPromptTests(TestCase):
         self.assertIn("I can only answer questions related to", prompt)
         self.assertNotIn("{", prompt)
 
+    def test_recruiter_rules_and_no_gendered_pronouns(self):
+        Profile.objects.create(name="Merci Ruyanga", title="Backend Engineer", email="merci@example.com")
+        prompt = system_prompt()
+        self.assertIn('You are "Ask Merci"', prompt)
+        self.assertIn("**Strong matches**", prompt)
+        self.assertIn("**Worth verifying for a specific role**", prompt)
+        self.assertIn("ask Merci directly at merci@example.com", prompt)
+        self.assertIn("English, French or Kinyarwanda", prompt)
+        rules = prompt.split("Never use gendered pronouns")[1]
+        for pronoun in (" he ", " his ", " him ", " she ", " her "):
+            self.assertNotIn(pronoun, rules.split("Staying on topic")[1])
+
 
 class OffTopicReplyTests(TestCase):
     def test_names_the_owner_and_suggests_real_projects(self):
@@ -32,9 +44,9 @@ class OffTopicReplyTests(TestCase):
             )
         self.assertEqual(
             off_topic_reply(profile),
-            "I can only answer questions related to Merci Ruyanga, his engineering capabilities, "
+            "I can only answer questions related to Merci Ruyanga's engineering capabilities, "
             "projects, experience, education, certifications, and contact details.\n\n"
-            "If you'd like to know more about his work as a Backend Engineer or his projects like "
+            "If you'd like to know more about Merci's work as a Backend Engineer or projects like "
             "Agribridge, INUMA, or Uni-Bridge, feel free to ask!",
         )
 

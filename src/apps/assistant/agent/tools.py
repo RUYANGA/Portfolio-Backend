@@ -63,7 +63,8 @@ def describe_availability(days_ahead: int = 7, time_zone: str = "") -> str:
 @tool
 async def booking_availability(days_ahead: int = 7, *, config: RunnableConfig) -> str:
     """Check Merci's real calendar for the next free call slots (up to 14 days ahead), shown in the
-    visitor's time zone when known. Use it when a visitor asks when he is available, free or can meet."""
+    visitor's time zone when known. Use it when a visitor asks when the portfolio owner is available, free or can meet.
+    """
     visitor_zone = (config.get("configurable") or {}).get("time_zone", "")
     return await sync_to_async(describe_availability)(days_ahead, visitor_zone)
 
