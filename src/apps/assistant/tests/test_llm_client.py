@@ -160,14 +160,23 @@ class StreamReplyTests(SimpleTestCase):
             openai.RateLimitError("slow down", response=httpx2.Response(429, request=REQUEST), body=None),
             openai.APIStatusError("bad", response=httpx2.Response(500, request=REQUEST), body=None),
             openai.APIConnectionError(request=REQUEST),
+            # An error event inside a stream that had already returned 200: no status code.
+            openai.APIError("stream error", request=REQUEST, body=None),
         ]
         for error in errors:
             with self.subTest(error=type(error).__name__), self.assertRaises(AssistantUnavailable):
                 ask(fake(error=error), [user("Q")])
 
-    @override_settings(LLM_API_KEYS=[])
+    @override_settings(LLM_API_KEYS=[], LLM_FALLBACKS=[])
     def test_not_configured_without_a_key(self):
         self.assertFalse(llm.is_configured())
+
+    @override_settings(
+        LLM_API_KEYS=[],
+        LLM_FALLBACKS=[{"model": "gemini-3.5-flash-lite", "base_url": "https://g.example/v1", "api_keys": ["g"]}],
+    )
+    def test_configured_with_only_a_fallback_key(self):
+        self.assertTrue(llm.is_configured())
 
 
 @override_settings(

@@ -61,7 +61,7 @@ omit = ["*/migrations/*", "*/tests/*", "*/tests.py", "*/test_*.py", "src/config/
 
 [tool.coverage.report]
 # Minimum total coverage; CI fails below it. Raise it as coverage grows.
-fail_under = 85
+fail_under = 88
 skip_covered = true
 show_missing = true
 exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError"]
