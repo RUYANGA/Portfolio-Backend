@@ -17,7 +17,8 @@ from langchain_openai import ChatOpenAI
 from apps.assistant.agent import memory as memory_module
 from apps.assistant.agent.graph import recent
 from apps.assistant.agent.memory import ConversationMemory
-from apps.assistant.clients import llm
+from apps.assistant.clients import failover, llm
+from apps.assistant.clients.failover import FailoverChatModel
 from apps.assistant.exceptions import AssistantUnavailable
 
 REQUEST = httpx2.Request("POST", "https://api.example.test/v1/chat/completions")
@@ -164,13 +165,13 @@ class StreamReplyTests(SimpleTestCase):
             with self.subTest(error=type(error).__name__), self.assertRaises(AssistantUnavailable):
                 ask(fake(error=error), [user("Q")])
 
-    @override_settings(LLM_API_KEY="")
+    @override_settings(LLM_API_KEYS=[])
     def test_not_configured_without_a_key(self):
         self.assertFalse(llm.is_configured())
 
 
 @override_settings(
-    LLM_API_KEY="key",
+    LLM_API_KEYS=["key"],
     LLM_BASE_URL="https://api.example.test/v1",
     LLM_MODEL="openai/gpt-oss-120b",
     LLM_TEMPERATURE=0.2,
@@ -180,19 +181,22 @@ class StreamReplyTests(SimpleTestCase):
 class ChatModelTests(SimpleTestCase):
     def test_model_settings(self):
         model = llm.chat_model()
-        self.assertIsInstance(model, ChatOpenAI)
-        assert isinstance(model, ChatOpenAI)
+        self.assertIsInstance(model, FailoverChatModel)
+        assert isinstance(model, FailoverChatModel)
+        inner = failover.client(model.chain[0])
+        self.assertIsInstance(inner, ChatOpenAI)
         self.assertEqual(
-            (model.model_name, model.openai_api_base), ("openai/gpt-oss-120b", "https://api.example.test/v1")
+            (inner.model_name, inner.openai_api_base), ("openai/gpt-oss-120b", "https://api.example.test/v1")
         )
-        self.assertEqual((model.temperature, model.max_tokens, model.reasoning_effort), (0.2, 512, "low"))
-        self.assertTrue(model.streaming)
+        self.assertEqual((inner.temperature, inner.max_tokens, inner.reasoning_effort), (0.2, 512, "low"))
+        self.assertEqual(inner.max_retries, 0)
+        self.assertTrue(inner.streaming)
 
     @override_settings(LLM_REASONING_EFFORT="")
     def test_reasoning_effort_is_left_out_when_empty(self):
         model = llm.chat_model()
-        assert isinstance(model, ChatOpenAI)
-        self.assertIsNone(model.reasoning_effort)
+        assert isinstance(model, FailoverChatModel)
+        self.assertIsNone(failover.client(model.chain[0]).reasoning_effort)
 
 
 class RecentTests(SimpleTestCase):

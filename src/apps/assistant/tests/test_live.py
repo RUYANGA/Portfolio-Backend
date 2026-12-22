@@ -12,7 +12,7 @@ from apps.assistant.services import live
 from .helpers import ask, fake_model, read_events
 
 
-@override_settings(LLM_API_KEY="test-key", LLM_MODEL="test-model")
+@override_settings(LLM_API_KEYS=["test-key"], LLM_MODEL="test-model")
 class AnnounceTests(TestCase):
     def setUp(self):
         cache.clear()

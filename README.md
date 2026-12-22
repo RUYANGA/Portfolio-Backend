@@ -324,6 +324,22 @@ answer as Server-Sent Events. The site's chat widget calls it from the browser.
   WebSocket (`/ws/analytics/`, PostgreSQL NOTIFY), with only its conversation key, outcome and
   place; an open *AI chats* page then reloads what changed through the admin API.
 
+### Failover
+
+A rate limit or provider outage never reaches visitors (`apps/assistant/clients/failover.py`):
+
+1. Each request starts at the next primary key (round-robin), so load spreads across all keys.
+2. If a key fails before answering (429, timeout, 5xx, rejected key), the next key answers at once,
+   with no retry or wait on the failing one. The failed key *rests* for a while, recorded in Redis so
+   every worker skips it.
+3. When every primary key has failed, the fallback models are tried in order.
+4. Resting keys are still tried last rather than not answering at all.
+5. If every key is rate limited but one frees up within `LLM_MAX_WAIT` seconds (a tokens-per-minute
+   limit usually asks for a few seconds), it waits and tries once more. Only when that fails too does
+   the visitor see the friendly "try again" message.
+
+Once an answer has started streaming it is never switched, so a visitor never sees two answers.
+
 ### Setup
 
 Set these in `.env` (see `.env.example`):
@@ -333,6 +349,12 @@ Set these in `.env` (see `.env.example`):
 | `GROQ_API_KEY` (or `LLM_API_KEY`) | – | API key. Empty switches the assistant off (the site shows "offline"). |
 | `LLM_BASE_URL` | `https://api.groq.com/openai/v1` | Any OpenAI-compatible endpoint. |
 | `LLM_MODEL` | `openai/gpt-oss-120b` | Model that answers. |
+| `LLM_API_KEYS` | – | More keys for `LLM_MODEL`, comma-separated. Requests rotate across them. |
+| `LLM_FALLBACK_<n>_MODEL` | – | `n` = 1..5: models tried in order when every primary key fails. |
+| `LLM_FALLBACK_<n>_BASE_URL` / `_API_KEYS` | primary's | Another OpenAI-compatible provider and its keys. |
+| `LLM_COOLDOWN` | `60` | Seconds a rate-limited or failing key rests (or the provider's `Retry-After`). |
+| `LLM_BAD_KEY_COOLDOWN` | `900` | Seconds a rejected key (401/403/404) rests. |
+| `LLM_MAX_WAIT` | `30` | If every key is limited but one frees up within this many seconds, wait and retry once. |
 | `LLM_TEMPERATURE` | `0.2` | Low keeps answers close to the content. |
 | `LLM_REASONING_EFFORT` | `low` | Reasoning models only; empty to omit. |
 | `ASSISTANT_MAX_TOKENS` | `2048` | Most tokens one answer may use. |

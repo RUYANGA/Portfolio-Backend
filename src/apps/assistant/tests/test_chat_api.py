@@ -12,7 +12,7 @@ from apps.portfolio.tests.base import SeedTestCase, seed
 from .helpers import URL, ask, fake_model, read_events
 
 
-@override_settings(LLM_API_KEY="test-key", LLM_MODEL="test-model", ASSISTANT_RATE_LIMIT="100/hour")
+@override_settings(LLM_API_KEYS=["test-key"], LLM_MODEL="test-model", ASSISTANT_RATE_LIMIT="100/hour")
 class ChatEndpointTests(SeedTestCase):
     def setUp(self):
         super().setUp()
@@ -93,7 +93,7 @@ class ChatEndpointTests(SeedTestCase):
         self.assertIn("follow-up", events[-2]["text"])
         self.assertEqual(list(ChatLog.objects.values_list("outcome", flat=True)), ["truncated", "declined"])
 
-    @override_settings(LLM_API_KEY="")
+    @override_settings(LLM_API_KEYS=[])
     def test_without_an_api_key_the_assistant_is_offline(self):
         res = ask(self.client, "Hello?")
         self.assertEqual(res.status_code, 503)
