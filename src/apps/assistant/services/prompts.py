@@ -85,16 +85,15 @@ def listed(items: list[str]) -> str:
 
 def off_topic_reply(profile: Profile | None) -> str:
     """The polite answer to a question outside the portfolio, with a few real projects to ask about."""
-    name = first_name(profile)
-    full = f" ({profile.name})" if profile and profile.name and profile.name != name else ""
+    name = profile.name if profile and profile.name else "the site owner"
     role = (profile.title if profile and profile.title else "software engineer").split("|")[0].strip()
     article = "an" if role[:1].lower() in "aeiou" else "a"
     projects = highlighted_projects()
     their = f" or his projects like {listed(projects)}" if projects else ""
     return (
-        f"I can only answer questions related to {name}{full}, his engineering capabilities, projects, "
+        f"I can only answer questions related to {name}, his engineering capabilities, projects, "
         "experience, education, certifications, and contact details.\n\n"
-        f"If you'd like to know more about {name}'s work as {article} {role}{their}, feel free to ask!"
+        f"If you'd like to know more about his work as {article} {role}{their}, feel free to ask!"
     )
 
 

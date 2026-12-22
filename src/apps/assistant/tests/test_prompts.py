@@ -32,9 +32,9 @@ class OffTopicReplyTests(TestCase):
             )
         self.assertEqual(
             off_topic_reply(profile),
-            "I can only answer questions related to Merci (Merci Ruyanga), his engineering capabilities, "
+            "I can only answer questions related to Merci Ruyanga, his engineering capabilities, "
             "projects, experience, education, certifications, and contact details.\n\n"
-            "If you'd like to know more about Merci's work as a Backend Engineer or his projects like "
+            "If you'd like to know more about his work as a Backend Engineer or his projects like "
             "Agribridge, INUMA, or Uni-Bridge, feel free to ask!",
         )
 
