@@ -12,7 +12,7 @@ from typing import Any
 
 from django.conf import settings
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
 from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import START, MessagesState, StateGraph
@@ -40,13 +40,33 @@ def recent(messages: list[Any]) -> list[Any]:
     return [*earlier, *messages[start:]]
 
 
+PRIVATE_KEYS = ("reasoning_content", "thinking_blocks")
+
+
+def without_reasoning(messages: list[BaseMessage]) -> list[BaseMessage]:
+    """
+    Drop the model's private reasoning from earlier replies before they are sent again. It is only
+    useful within the call that produced it, and providers such as Groq reject an assistant message
+    that carries it (400 "property 'reasoning_content' is unsupported").
+    """
+    cleaned: list[BaseMessage] = []
+    for message in messages:
+        extra = message.additional_kwargs
+        if isinstance(message, AIMessage) and any(key in extra for key in PRIVATE_KEYS):
+            kept = {k: v for k, v in extra.items() if k not in PRIVATE_KEYS}
+            message = message.model_copy(update={"additional_kwargs": kept})
+        cleaned.append(message)
+    return cleaned
+
+
 def build_graph(model: BaseChatModel, checkpointer: BaseCheckpointSaver | None = None) -> CompiledStateGraph:
     tool_model = model.bind_tools(TOOLS)
 
     async def agent(state: MessagesState, config: RunnableConfig) -> dict[str, list[Any]]:
         instructions = config["configurable"]["instructions"]
-        reply = await tool_model.ainvoke([SystemMessage(instructions), *recent(state["messages"])], config)
-        return {"messages": [reply]}
+        history = without_reasoning(recent(state["messages"]))
+        reply = await tool_model.ainvoke([SystemMessage(instructions), *history], config)
+        return {"messages": without_reasoning([reply])}
 
     graph = StateGraph(MessagesState)
     graph.add_node(AGENT, agent)

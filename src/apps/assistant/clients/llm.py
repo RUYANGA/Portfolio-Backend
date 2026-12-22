@@ -1,6 +1,7 @@
 """
 The call to the language model: a LangGraph agent (see apps.assistant.agent) over any
-OpenAI-compatible API (Groq by default), through LangChain's ChatOpenAI.
+OpenAI-compatible API (Groq by default), through a LiteLLM router (router.py) that rotates API keys
+and falls back to other models or providers when one is rate limited or down.
 
 Runs on the server only: the API key is read from settings and never reaches the browser. Async,
 so the answer streams to the visitor under ASGI instead of being buffered.
@@ -13,16 +14,19 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from typing import Any, cast
 
+import litellm
 import openai
 from django.conf import settings
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage, HumanMessage
 from langchain_core.runnables import RunnableConfig
-from langchain_openai import ChatOpenAI
+from langchain_litellm import ChatLiteLLMRouter
 from langgraph.errors import GraphRecursionError
+from litellm.types.router import RouterRateLimitError
 
 from apps.assistant.agent.graph import AGENT, build_graph
 from apps.assistant.agent.memory import memory
+from apps.assistant.clients import router
 from apps.assistant.exceptions import AssistantUnavailable
 
 logger = logging.getLogger(__name__)
@@ -39,25 +43,41 @@ class ReplyInfo:
     output_tokens: int | None = None
 
 
+# Everything that means "no answer this time": the visitor gets a friendly message, the log the cause.
+FAILURES = (GraphRecursionError, RouterRateLimitError, openai.APIError, litellm.APIError)
+
+
+def explain(exc: BaseException) -> None:
+    """Log why the model couldn't answer, at a level that matches how worrying it is."""
+    if isinstance(exc, GraphRecursionError):
+        logger.warning("Assistant: the agent used more than %s steps", settings.ASSISTANT_MAX_ITERATIONS)
+    elif isinstance(exc, RouterRateLimitError):  # every key and fallback is resting after failures
+        logger.warning("Assistant: every model and key is cooling down: %s", exc)
+    elif isinstance(exc, openai.RateLimitError):
+        logger.warning("Assistant: every model and key is rate limited: %s", exc.message)
+    elif isinstance(exc, openai.APIStatusError):
+        logger.error("Assistant: model API error %s: %s", exc.status_code, exc.message)
+    elif isinstance(exc, openai.APIConnectionError):
+        logger.error("Assistant: couldn't reach the model API: %s", exc)
+    else:
+        logger.error("Assistant: model API error: %s", exc)
+
+
 def is_configured() -> bool:
-    return bool(settings.LLM_API_KEY and settings.LLM_MODEL)
+    return bool(settings.LLM_API_KEYS and settings.LLM_MODEL)
 
 
 def chat_model() -> BaseChatModel:
-    options: dict[str, Any] = {}
+    options: dict[str, Any] = {"stream_options": {"include_usage": True}}  # token counts for the logs
     if settings.LLM_REASONING_EFFORT:  # reasoning models such as gpt-oss: think briefly for short Q&A
         options["reasoning_effort"] = settings.LLM_REASONING_EFFORT
-    return ChatOpenAI(
-        model=settings.LLM_MODEL,
-        api_key=settings.LLM_API_KEY,
-        base_url=settings.LLM_BASE_URL or None,
+    return ChatLiteLLMRouter(
+        router=router.router(),
+        model_name=router.PRIMARY,
         temperature=settings.LLM_TEMPERATURE,
-        max_completion_tokens=settings.ASSISTANT_MAX_TOKENS,
-        timeout=settings.ASSISTANT_TIMEOUT,
-        max_retries=1,
+        max_tokens=settings.ASSISTANT_MAX_TOKENS,
         streaming=True,
-        stream_usage=True,
-        **options,
+        model_kwargs=options,
     )
 
 
@@ -103,20 +123,11 @@ async def stream_reply(
             if isinstance(chunk.content, str) and chunk.content:
                 yield chunk.content
             details = chunk.response_metadata
-            info.model = details.get("model_name") or info.model
+            info.model = router.model_name(details.get("model_name") or "") or info.model
             info.finish_reason = details.get("finish_reason") or info.finish_reason
             if chunk.usage_metadata:  # summed over every model call in the turn
                 info.input_tokens = (info.input_tokens or 0) + chunk.usage_metadata["input_tokens"]
                 info.output_tokens = (info.output_tokens or 0) + chunk.usage_metadata["output_tokens"]
-    except GraphRecursionError as exc:
-        logger.warning("Assistant: the agent used more than %s steps", settings.ASSISTANT_MAX_ITERATIONS)
-        raise AssistantUnavailable from exc
-    except openai.RateLimitError as exc:
-        logger.warning("Assistant: the model provider's rate limit was reached: %s", exc.message)
-        raise AssistantUnavailable from exc
-    except openai.APIStatusError as exc:
-        logger.error("Assistant: model API error %s: %s", exc.status_code, exc.message)
-        raise AssistantUnavailable from exc
-    except openai.APIConnectionError as exc:
-        logger.error("Assistant: couldn't reach the model API: %s", exc)
+    except FAILURES as exc:
+        explain(exc)
         raise AssistantUnavailable from exc

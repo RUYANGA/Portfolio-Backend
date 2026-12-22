@@ -12,12 +12,12 @@ from django.test import SimpleTestCase, override_settings
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, ToolMessage
 from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
-from langchain_openai import ChatOpenAI
+from langchain_litellm import ChatLiteLLMRouter
 
 from apps.assistant.agent import memory as memory_module
 from apps.assistant.agent.graph import recent
 from apps.assistant.agent.memory import ConversationMemory
-from apps.assistant.clients import llm
+from apps.assistant.clients import llm, router
 from apps.assistant.exceptions import AssistantUnavailable
 
 REQUEST = httpx2.Request("POST", "https://api.example.test/v1/chat/completions")
@@ -164,13 +164,13 @@ class StreamReplyTests(SimpleTestCase):
             with self.subTest(error=type(error).__name__), self.assertRaises(AssistantUnavailable):
                 ask(fake(error=error), [user("Q")])
 
-    @override_settings(LLM_API_KEY="")
+    @override_settings(LLM_API_KEYS=[])
     def test_not_configured_without_a_key(self):
         self.assertFalse(llm.is_configured())
 
 
 @override_settings(
-    LLM_API_KEY="key",
+    LLM_API_KEYS=["key"],
     LLM_BASE_URL="https://api.example.test/v1",
     LLM_MODEL="openai/gpt-oss-120b",
     LLM_TEMPERATURE=0.2,
@@ -178,21 +178,24 @@ class StreamReplyTests(SimpleTestCase):
     ASSISTANT_MAX_TOKENS=512,
 )
 class ChatModelTests(SimpleTestCase):
+    def setUp(self):
+        router.router.cache_clear()
+        self.addCleanup(router.router.cache_clear)
+
     def test_model_settings(self):
         model = llm.chat_model()
-        self.assertIsInstance(model, ChatOpenAI)
-        assert isinstance(model, ChatOpenAI)
-        self.assertEqual(
-            (model.model_name, model.openai_api_base), ("openai/gpt-oss-120b", "https://api.example.test/v1")
-        )
-        self.assertEqual((model.temperature, model.max_tokens, model.reasoning_effort), (0.2, 512, "low"))
+        assert isinstance(model, ChatLiteLLMRouter)
+        self.assertEqual(model.model_name, router.PRIMARY)
+        self.assertEqual((model.temperature, model.max_tokens), (0.2, 512))
+        self.assertEqual(model.model_kwargs["reasoning_effort"], "low")
+        self.assertEqual(model.model_kwargs["stream_options"], {"include_usage": True})
         self.assertTrue(model.streaming)
 
     @override_settings(LLM_REASONING_EFFORT="")
     def test_reasoning_effort_is_left_out_when_empty(self):
         model = llm.chat_model()
-        assert isinstance(model, ChatOpenAI)
-        self.assertIsNone(model.reasoning_effort)
+        assert isinstance(model, ChatLiteLLMRouter)
+        self.assertNotIn("reasoning_effort", model.model_kwargs)
 
 
 class RecentTests(SimpleTestCase):
@@ -244,3 +247,17 @@ class MemoryTests(SimpleTestCase):
         with mock.patch.object(memory_module, "time", clock):
             self.remember(store, "old", "new")
         self.assertEqual(list(store._last_used), ["new"])
+
+
+class WithoutReasoningTests(SimpleTestCase):
+    def test_private_reasoning_is_never_sent_back(self):
+        from langchain_core.messages import AIMessage, HumanMessage
+
+        from apps.assistant.agent.graph import without_reasoning
+
+        reply = AIMessage("", additional_kwargs={"reasoning_content": "thinking…", "tool_calls": []})
+        question = HumanMessage("When is Merci free?")
+        cleaned = without_reasoning([question, reply])
+        self.assertIs(cleaned[0], question)
+        self.assertEqual(cleaned[1].additional_kwargs, {"tool_calls": []})
+        self.assertIn("reasoning_content", reply.additional_kwargs)  # the original is untouched

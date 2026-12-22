@@ -10,7 +10,7 @@ from apps.portfolio.tests.base import SeedTestCase, seed
 from .helpers import ask, fake_model, read_events
 
 
-@override_settings(LLM_API_KEY="test-key", LLM_MODEL="test-model")
+@override_settings(LLM_API_KEYS=["test-key"], LLM_MODEL="test-model")
 class ThrottleTests(SeedTestCase):
     def setUp(self):
         super().setUp()
