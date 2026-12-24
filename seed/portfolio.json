@@ -462,6 +462,7 @@
       "issuer": "Amazon Web Services",
       "year": "2026",
       "credential_url": "https://aws.amazon.com/verification",
+      "description": "Foundational AWS certification earned by passing the CLF-C02 exam in October 2026 and valid until October 2029. Covers cloud concepts, security and compliance, cloud technology and services, and billing, pricing and support.",
       "image": "certificates/aws.jpg"
     },
     {
@@ -477,6 +478,7 @@
       "issuer": "SoSafe · AmaliTech",
       "year": "2026",
       "credential_url": "",
+      "description": "Completed 23 IT security e-learning modules through AmaliTech in December 2026. Topics included phishing and email security, password security, mobile security, social engineering, insider threats, shadow IT and responding to security incidents.",
       "image": "certificates/sosafe.jpg"
     },
     {
@@ -484,6 +486,7 @@
       "issuer": "EdTech Solutions",
       "year": "2026",
       "credential_url": "",
+      "description": "Professional course completed in August 2026. Covered an introduction to machine learning, data preparation and Python tooling, supervised learning algorithms, unsupervised learning and an introduction to neural networks, ending with a final assessment.",
       "image": "certificates/edtech-ml.jpg"
     },
     {
@@ -491,6 +494,7 @@
       "issuer": "EdTech Solutions",
       "year": "2026",
       "credential_url": "",
+      "description": "Professional course completed in July 2026. Covered Node.js core concepts, building APIs with Express.js, working with databases, authentication and authorization, advanced middleware and file handling, testing, security and deployment.",
       "image": "certificates/edtech-node.jpg"
     },
     {
@@ -498,6 +502,7 @@
       "issuer": "IBM SkillsBuild",
       "year": "2025",
       "credential_url": "",
+      "description": "IBM SkillsBuild learning plan completed in December 2025. An introduction to artificial intelligence: its core concepts, how it is used in practice and the ethical questions it raises.",
       "image": "certificates/ibm.jpg"
     },
     {
@@ -505,6 +510,7 @@
       "issuer": "Cisco Networking Academy",
       "year": "2025",
       "credential_url": "",
+      "description": "Cisco Networking Academy course completed in August 2025. An introduction to common cyber threats and attacks, protecting personal data and privacy, and how organizations defend their systems.",
       "image": "certificates/cisco.jpg"
     },
     {
@@ -512,6 +518,7 @@
       "issuer": "freeCodeCamp",
       "year": "2025",
       "credential_url": "https://freecodecamp.org/certification/fcc45215ff5-43ea-4b51-9a74-5a71825de1a8/javascript-algorithms-and-data-structures",
+      "description": "Developer certification earned in May 2025, representing approximately 300 hours of work. Covers JavaScript fundamentals, ES6, regular expressions, debugging, data structures, algorithm scripting, and object-oriented and functional programming.",
       "image": "certificates/fcc.jpg"
     },
     {
@@ -519,6 +526,7 @@
       "issuer": "Udemy · iNeuron Intelligence",
       "year": "2024",
       "credential_url": "https://ude.my/UC-bf13b9b1-7dd3-4dc6-89bf-9d417e7afc71",
+      "description": "Udemy course of 21.5 hours taught by iNeuron Intelligence, completed in October 2024. Focused on professional backend development with JavaScript.",
       "image": "certificates/udemy.jpg"
     },
     {
@@ -526,6 +534,7 @@
       "issuer": "ALX",
       "year": "2024",
       "credential_url": "https://intranet.alxswe.com/certificates/5LspmcrB32",
+      "description": "Eight-week ALX programme in AI-augmented professional development skills for the digital age, completed in July 2024.",
       "image": "certificates/alx.jpg"
     }
   ],
