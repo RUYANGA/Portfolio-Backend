@@ -170,7 +170,7 @@ class CertificationSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Certification
-        fields = ["name", "issuer", "year", "credential_url", "image"]
+        fields = ["name", "issuer", "year", "credential_url", "description", "image"]
 
     def get_image(self, obj):
         return absolute(self.context.get("request"), obj.image)

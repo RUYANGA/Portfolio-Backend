@@ -21,6 +21,10 @@ class PortfolioApiTests(SeedTestCase):
         self.assertEqual(data["profile"]["secondary_email"], SEED_DATA["profile"]["secondary_email"])
         self.assertTrue(data["profile"]["cv_file"].startswith("http://"))
         self.assertTrue(all(c["image"].startswith("http://") for c in data["certifications"]))
+        self.assertEqual(
+            [c["description"] for c in data["certifications"]],
+            [c.get("description", "") for c in SEED_DATA["certifications"]],
+        )
         covers = [p["cover_image"] for p in data["projects"] if p["cover_image"]]
         self.assertTrue(covers and all(u.startswith("http://") for u in covers))
 

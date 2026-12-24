@@ -186,7 +186,8 @@ def _certifications() -> str:
     for c in Certification.objects.all():
         detail = _join([c.issuer, c.year])
         line = f"- {c.name}" + (f" ({detail})" if detail else "")
-        lines.append(line + (f", verify: {c.credential_url}" if c.credential_url else ""))
+        line += f", verify: {c.credential_url}" if c.credential_url else ""
+        lines.append(line + (f": {c.description}" if c.description else ""))
     return _section("Certifications", lines)
 
 

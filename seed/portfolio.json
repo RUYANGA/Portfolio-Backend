@@ -465,6 +465,14 @@
       "image": "certificates/aws.jpg"
     },
     {
+      "name": "Advanced Applied Artificial Intelligence",
+      "issuer": "PACE Institute · University of Rwanda (ACEIoT)",
+      "year": "2026",
+      "credential_url": "",
+      "description": "Two-week training in Kigali (7–18 December 2026), delivered by PACE Institute with the African Center of Excellence in Internet of Things at the University of Rwanda. Covered responsible AI, data preparation, model building, AI solution architecture, API integration, deployment, and testing, reliability and security, with a hands-on team project on a real-world use case and a capstone prototype presentation.",
+      "image": "certificates/pace-ai.jpg"
+    },
+    {
       "name": "Cyber Security Awareness",
       "issuer": "SoSafe · AmaliTech",
       "year": "2026",

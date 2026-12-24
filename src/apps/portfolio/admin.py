@@ -155,7 +155,7 @@ class CertificationAdmin(admin.ModelAdmin):
     list_filter = ["issuer", "year"]
     search_fields = ["name", "issuer"]
     readonly_fields = ["image_preview"]
-    fields = ["name", "issuer", "year", "credential_url", "image", "image_preview", "order"]
+    fields = ["name", "issuer", "year", "credential_url", "description", "image", "image_preview", "order"]
 
     @admin.display(description="")
     def thumbnail(self, obj):
