@@ -21,6 +21,7 @@ class ContextTests(SeedTestCase):
             self.assertIn(lab["title"], context)
         for cert in SEED_DATA["certifications"]:
             self.assertIn(cert["name"], context)
+            self.assertIn(cert.get("description", ""), context)
         for section in ("## Skills", "## Education", "## Contact and booking", "/#contact", "/book"):
             self.assertIn(section, context)
         # Only the main address is given out, and the phone number comes with its rule.

@@ -187,7 +187,7 @@ class CertificationAdminSerializer(FileCleanupMixin, serializers.ModelSerializer
 
     class Meta:
         model = Certification
-        fields = ["id", "name", "issuer", "year", "credential_url", "image", "order"]
+        fields = ["id", "name", "issuer", "year", "credential_url", "description", "image", "order"]
 
 
 class ContactSubjectAdminSerializer(serializers.ModelSerializer):

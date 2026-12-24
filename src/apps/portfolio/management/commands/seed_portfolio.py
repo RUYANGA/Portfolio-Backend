@@ -229,6 +229,7 @@ class Command(BaseCommand):
                     "issuer": c.get("issuer", ""),
                     "year": c.get("year", ""),
                     "credential_url": c.get("credential_url", ""),
+                    "description": c.get("description", ""),
                     "order": i,
                 },
                 files={"image": c.get("image")},

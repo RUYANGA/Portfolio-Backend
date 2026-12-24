@@ -101,6 +101,7 @@ class Certification(Ordered):
     issuer = models.CharField(max_length=120, blank=True)
     year = models.CharField(max_length=10, blank=True)
     credential_url = models.URLField(blank=True)
+    description = models.TextField(blank=True, help_text="What the course covered, shown on the card.")
     image = models.ImageField(
         upload_to="certificates/", blank=True, help_text="Picture of the certificate, shown on the site."
     )
